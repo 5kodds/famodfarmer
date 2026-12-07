@@ -78,8 +78,10 @@ async function runFarm(farm: { id: string; timezone: string; reminder_time: stri
 }
 
 Deno.serve(async (req) => {
-  const secret = Deno.env.get('CRON_SECRET');
-  if (!secret || req.headers.get('x-cron-secret') !== secret) return new Response('forbidden', { status: 403 });
+  // The schedule sends a secret kept in the database's Vault; the database checks it.
+  const given = req.headers.get('x-cron-secret') ?? '';
+  const { data: ok } = given ? await db.rpc('cron_secret_ok', { given }) : { data: false };
+  if (ok !== true) return new Response('forbidden', { status: 403 });
 
   const now = new Date();
   const { data: farms, error } = await db.from('farms').select('id, timezone, reminder_time');

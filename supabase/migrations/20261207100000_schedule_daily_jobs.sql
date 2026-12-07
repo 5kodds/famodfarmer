@@ -1,6 +1,6 @@
 -- Run the daily-jobs function at five past every hour. It decides per farm, on the farm's clock,
 -- whether it's time to send reminders or check for missed logs.
--- The shared secret lives in Vault: select vault.create_secret('<same value as CRON_SECRET>', 'cron_secret');
+-- The shared secret lives in Vault (created in 20261207140000_cron_secret_in_vault.sql).
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 

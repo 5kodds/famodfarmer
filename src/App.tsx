@@ -125,7 +125,7 @@ export function App() {
 
   const d = state.d;
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <Shell d={d} online={online}>
         <Routes>
           <Route path="/" element={<Home d={d} />} />

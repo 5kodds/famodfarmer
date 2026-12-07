@@ -104,7 +104,7 @@ export function SignIn() {
             </button>
           </form>
         )}
-        <p className="ff-signin__demo"><a className="ods-link" href="/?demo">See a sample farm</a></p>
+        <p className="ff-signin__demo"><a className="ods-link" href={`${import.meta.env.BASE_URL}?demo`}>See a sample farm</a></p>
       </div>
     </main>
   );
