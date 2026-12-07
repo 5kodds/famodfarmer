@@ -133,6 +133,10 @@ export function supabaseStore(db: SupabaseClient): Store {
       return (rows ?? []) as { phone: string; lang: Lang }[];
     },
 
+    async requestDeletion(phone, memberId) {
+      check(await db.from('deletion_requests').insert({ phone, member_id: memberId }), 'deletion request');
+    },
+
     async savePhoto(farmId, logDate, bytes, mime) {
       const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
       const path = `${farmId}/${logDate}/${crypto.randomUUID()}.${ext}`;

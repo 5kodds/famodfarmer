@@ -65,6 +65,8 @@ export interface Store {
   saveAlerts(farmId: string, logDate: string, alerts: AlertDraft[]): Promise<AlertDraft[]>;
   alertRecipients(farmId: string): Promise<{ phone: string; lang: Lang }[]>;
   savePhoto(farmId: string, logDate: string, bytes: Uint8Array, mime: string): Promise<string>;
+  /** Records a request to delete this number's data, for a person to carry out (privacy policy: within 30 days). */
+  requestDeletion(phone: string, memberId: string | null): Promise<void>;
 }
 
 export interface Channel {
@@ -101,6 +103,14 @@ export function farmDate(now: Date, timezone: string): string {
 export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
   const { store, channel } = deps;
   const member = await store.findMember(msg.phone);
+
+  // Anyone, on a farm or not, can ask for their data to be deleted.
+  if (msg.kind === 'text' && say.classifyReply(msg.text) === 'delete') {
+    await store.requestDeletion(msg.phone, member?.id ?? null);
+    await channel.reply(msg.phone, say.deletionReceived(member?.lang ?? 'en'));
+    return;
+  }
+
   if (!member) {
     await channel.reply(msg.phone, say.unknownNumber());
     return;

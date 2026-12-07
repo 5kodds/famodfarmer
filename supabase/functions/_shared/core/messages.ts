@@ -101,12 +101,18 @@ export function help(lang: Lang): string {
     : 'Send one voice note each evening: house, deaths, feed and eggs. I\'ll read it back for you to confirm.';
 }
 
+export function deletionReceived(lang: Lang): string {
+  return lang === 'pcm'
+    ? 'We don receive am. We go delete your messages, voice notes and details within 30 days, and tell you here when e finish.'
+    : "We've received your request. We'll delete your messages, voice notes and details within 30 days and confirm here when it's done.";
+}
+
 /** The owner's alert message: what happened, where, and what to do next. */
 export function ownerAlert(a: AlertDraft): string {
   return `⚠️ ${a.title}\n${a.body}`;
 }
 
-export type ReplyIntent = 'yes' | 'fix' | 'cancel' | 'help' | 'other';
+export type ReplyIntent = 'yes' | 'fix' | 'cancel' | 'help' | 'delete' | 'other';
 
 /** Read a short reply to the read-back. Numbered replies work on any phone and in any language. */
 export function classifyReply(text: string): ReplyIntent {
@@ -114,6 +120,7 @@ export function classifyReply(text: string): ReplyIntent {
   if (/^(1|1️⃣|yes|yeah|yea|yep|ok|okay|correct|na so|e correct|true|confirm|confirmed|👍)( o| sir| ma)?$/.test(t)) return 'yes';
   if (/^(2|2️⃣|fix|no|nope|wrong|e no correct|no be so|change|edit)( o| sir| ma)?$/.test(t)) return 'fix';
   if (/^(cancel|stop|forget it|leave am)$/.test(t)) return 'cancel';
+  if (/^(please )?(delete|remove|erase) my (data|details|account|number)( please)?$/.test(t)) return 'delete';
   if (/^(help|hi|hello|good (morning|afternoon|evening)|how far)$/.test(t)) return 'help';
   return 'other';
 }

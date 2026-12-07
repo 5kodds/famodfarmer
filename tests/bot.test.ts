@@ -15,6 +15,7 @@ function makeFarm() {
   const pendings: (Pending & { memberId: string; state: string })[] = [];
   const logs: { houseId: string; logDate: string; entry: MatchedEntry; feedKg: number | null }[] = [];
   const alerts: AlertDraft[] = [];
+  const deletions: { phone: string; memberId: string | null }[] = [];
   // A quiet week in House 2: 1 dead a day, 4 bags (100 kg) of feed.
   const history: DayLog[] = ['2026-12-06', '2026-12-05', '2026-12-04', '2026-12-03', '2026-12-02']
     .map((date) => ({ date, dead: 1, feedKg: 100, eggs: null }));
@@ -50,9 +51,10 @@ function makeFarm() {
       return fresh;
     },
     alertRecipients: async () => members.filter((m) => m.role !== 'hand').map((m) => ({ phone: m.phone, lang: m.lang })),
-    savePhoto: async () => 'f1/2026-12-07/photo.jpg'
+    savePhoto: async () => 'f1/2026-12-07/photo.jpg',
+    requestDeletion: async (phone, memberId) => { deletions.push({ phone, memberId }); }
   };
-  return { members, pendings, logs, alerts, store };
+  return { members, pendings, logs, alerts, deletions, store };
 }
 
 /** A stand-in for the language model: reads "House N, X dead, Y bags, Z eggs" in English or Pidgin. */
@@ -156,6 +158,13 @@ describe('WhatsApp conversation', () => {
     expect(last().text).toContain('Send one voice note each evening');
     await handleInbound({ phone: HAND, kind: 'text', text: '1' }, deps);
     expect(farm.logs).toHaveLength(0);
+  });
+
+  it('records a request to delete data, from farm members and strangers alike', async () => {
+    await handleInbound({ phone: HAND, kind: 'text', text: 'Delete my data' }, deps);
+    await handleInbound({ phone: '2348099999999', kind: 'text', text: 'please delete my number' }, deps);
+    expect(farm.deletions).toEqual([{ phone: HAND, memberId: 'm-hand' }, { phone: '2348099999999', memberId: null }]);
+    expect(last().text).toContain('within 30 days');
   });
 
   it('saves a photo and asks for a voice note about it', async () => {
