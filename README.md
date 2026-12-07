@@ -57,7 +57,7 @@ The database is set up (Supabase project `tanbghqwvkjwgrcgawlx`, London). These 
 2. **Message templates.** WhatsApp only allows free text within 24 hours of the farm's last message. Outside that window the bot uses two templates, to create in WhatsApp Manager (category Utility, language English):
    - `ff_alert`: `⚠️ {{1}}` / `{{2}}`
    - `ff_log_reminder`: `Good evening {{1}} 👋 Time to log today. Send one voice note: house, deaths, feed and eggs.`
-3. **Function secrets** (Supabase → Edge Functions → Secrets): `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, and either `GCP_SERVICE_ACCOUNT_JSON` (Gemini on Vertex AI does speech to text and reading) or `ANTHROPIC_API_KEY` plus `STT_API_KEY` (any OpenAI-compatible speech-to-text endpoint) See `.env.example`.
+3. **Function secrets** (Supabase → Edge Functions → Secrets): `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, and either `GEMINI_API_KEY` (a Gemini API key from Google AI Studio) or `GCP_SERVICE_ACCOUNT_JSON` (Gemini on Vertex AI); Gemini does speech to text and reading. Or use `ANTHROPIC_API_KEY` plus `STT_API_KEY` (any OpenAI-compatible speech-to-text endpoint). See `.env.example`.
 4. **Schedule.** Already running: pg_cron calls `daily-jobs` at five past every hour with a secret the database generated and keeps in Vault.
 5. **Deploys.** Add a `SUPABASE_ACCESS_TOKEN` repository secret on GitHub. After that, every push to `main` runs the tests and deploys both functions.
 6. **Sign-in codes.** Turn on the Phone provider in Supabase Auth and connect an SMS provider (or test numbers for the pilot).

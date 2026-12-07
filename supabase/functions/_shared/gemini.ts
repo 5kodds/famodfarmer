@@ -1,6 +1,8 @@
-// Gemini through Google Cloud Vertex AI: one model both listens to the voice note and reads the numbers.
-// Vertex (not AI Studio) so usage is billed to the Google Cloud project and its credits.
-// Configure with GCP_SERVICE_ACCOUNT_JSON (the whole key file), and optionally GEMINI_MODEL and GCP_LOCATION.
+// Gemini: one model both listens to the voice note and reads the numbers. Two ways in:
+//  - GEMINI_API_KEY: a Gemini API key from Google AI Studio (has a free tier; on the free tier Google may use
+//    the content to improve its products, so turn on billing in AI Studio before real farms join).
+//  - GCP_SERVICE_ACCOUNT_JSON: a Google Cloud service account key, for Vertex AI (billed to the Cloud project).
+// If both are set, Vertex is used. Optional: GEMINI_MODEL, and GCP_LOCATION for Vertex.
 import type { Reader } from './core/bot.ts';
 import { normaliseParse, systemPrompt } from './core/parse.ts';
 
@@ -13,8 +15,11 @@ interface ServiceAccount {
 const MODEL = () => Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.8-flash';
 const LOCATION = () => Deno.env.get('GCP_LOCATION') ?? 'global';
 
+const useVertex = () => !!Deno.env.get('GCP_SERVICE_ACCOUNT_JSON');
+const apiKey = () => Deno.env.get('GEMINI_API_KEY')?.trim();
+
 export function hasGemini(): boolean {
-  return !!Deno.env.get('GCP_SERVICE_ACCOUNT_JSON');
+  return useVertex() || !!apiKey();
 }
 
 function account(): ServiceAccount {
@@ -69,14 +74,30 @@ async function accessToken(): Promise<string> {
   return cached.token;
 }
 
+/** Where to send the request, and how to sign it: Vertex with a service account, or the Gemini API with a key. */
+async function endpoint(): Promise<{ url: string; headers: Record<string, string> }> {
+  if (useVertex()) {
+    const sa = account();
+    const loc = LOCATION();
+    const host = loc === 'global' ? 'aiplatform.googleapis.com' : `${loc}-aiplatform.googleapis.com`;
+    return {
+      url: `https://${host}/v1/projects/${sa.project_id}/locations/${loc}/publishers/google/models/${MODEL()}:generateContent`,
+      headers: { Authorization: `Bearer ${await accessToken()}` }
+    };
+  }
+  const key = apiKey();
+  if (!key) throw new Error('Neither GCP_SERVICE_ACCOUNT_JSON nor GEMINI_API_KEY is set');
+  return {
+    url: `https://generativelanguage.googleapis.com/v1beta/models/${MODEL()}:generateContent`,
+    headers: { 'x-goog-api-key': key }
+  };
+}
+
 async function generate(body: Record<string, unknown>): Promise<string> {
-  const sa = account();
-  const loc = LOCATION();
-  const host = loc === 'global' ? 'aiplatform.googleapis.com' : `${loc}-aiplatform.googleapis.com`;
-  const url = `https://${host}/v1/projects/${sa.project_id}/locations/${loc}/publishers/google/models/${MODEL()}:generateContent`;
+  const { url, headers } = await endpoint();
   const res = await fetch(url, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' },
+    headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
   });
   if (!res.ok) throw new Error(`Gemini failed: ${res.status} ${await res.text()}`);
@@ -103,7 +124,7 @@ async function transcribe(audio: Uint8Array, mime: string): Promise<string> {
   });
 }
 
-// The same fields as the record_farm_log tool, in Vertex's schema format.
+// The same fields as the record_farm_log tool, in Gemini's schema format (same on Vertex and the Gemini API).
 const num = { type: 'NUMBER', nullable: true };
 const LOG_SCHEMA = {
   type: 'OBJECT',
