@@ -4,6 +4,8 @@
 
 Built in public for commercial poultry farms in Nigeria, on cheap Android phones with weak signal and expensive data. Follow along on X: [@OlaseniOtusanya](https://x.com/OlaseniOtusanya).
 
+**Try it:** [5kodds.github.io/famodfarmer/?demo](https://5kodds.github.io/famodfarmer/?demo) (sample farm, works on any phone).
+
 > Status: Phase 1, in build. The WhatsApp bot and the owner dashboard are ready for the first pilot farms. Fields, alert rules and prices will change after the pilot interviews.
 
 ## How it works
