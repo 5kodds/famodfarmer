@@ -1,5 +1,5 @@
 // Speech to text and reading the numbers. Both sit behind the Reader interface, so either can be swapped.
-// With GCP_SERVICE_ACCOUNT_JSON set, Gemini on Vertex AI does both jobs; otherwise OpenAI-compatible
+// With GEMINI_API_KEY or GCP_SERVICE_ACCOUNT_JSON set, Gemini does both jobs; otherwise OpenAI-compatible
 // speech to text plus Claude.
 import type { Reader } from './core/bot.ts';
 import { LOG_TOOL, normaliseParse, systemPrompt } from './core/parse.ts';
