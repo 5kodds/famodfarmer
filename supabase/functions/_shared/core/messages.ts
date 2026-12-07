@@ -1,0 +1,119 @@
+// Everything the bot says, in English and Nigerian Pidgin.
+// Brand rules: short (at most 3 lines on a phone), numbers first, always the next step,
+// at most one emoji (✅ saved, 👋 hello, ⚠️ alert), never a diagnosis or a drug dose.
+import type { AlertDraft, Lang, LogFields, MatchedEntry } from './types.ts';
+
+const fmt = (n: number) => n.toLocaleString('en-NG', { maximumFractionDigits: 1 });
+
+/** "5 dead, 4 bags feed, 310 eggs". Fields that weren't mentioned are left out; 0 is said as 0. */
+export function describeFields(f: LogFields, lang: Lang): string {
+  const parts: string[] = [];
+  if (f.dead !== null) parts.push(`${fmt(f.dead)} dead`);
+  if (f.feedBags !== null) parts.push(`${fmt(f.feedBags)} ${f.feedBags === 1 ? 'bag' : 'bags'} feed`);
+  if (f.feedKg !== null) parts.push(`${fmt(f.feedKg)} kg feed`);
+  if (f.waterLitres !== null) parts.push(`${fmt(f.waterLitres)} L water`);
+  if (f.eggs !== null) parts.push(`${fmt(f.eggs)} eggs`);
+  if (parts.length === 0) return lang === 'pcm' ? 'no number' : 'no numbers';
+  return parts.join(', ');
+}
+
+/** The read-back the farm hand confirms with 1 or fixes with 2. */
+export function readBack(entries: MatchedEntry[], lang: Lang, unclear: string[] = []): string {
+  const lines = entries.map((e) => {
+    const note = e.notes ? ` (${e.notes})` : '';
+    return `${e.houseName}: ${describeFields(e, lang)}${note}.`;
+  });
+  if (unclear.length) {
+    lines.push(lang === 'pcm' ? `I no hear: ${unclear.join(', ')}.` : `I couldn't catch: ${unclear.join(', ')}.`);
+  }
+  lines.push(lang === 'pcm' ? 'Na so? Reply 1 Yes, 2 Fix.' : 'Correct? Reply 1 Yes, 2 Fix.');
+  return lines.join('\n');
+}
+
+export function saved(lang: Lang, alerts: AlertDraft[]): string {
+  if (alerts.length === 0) return lang === 'pcm' ? 'Saved ✅ Thank you.' : 'Saved ✅ Thank you.';
+  const worst = alerts[0];
+  if (lang === 'pcm') {
+    const pcm: Record<string, string> = {
+      mortality_high: `Death for ${worst.houseName} pass normal.`,
+      feed_drop: `Feed for ${worst.houseName} don drop.`,
+      eggs_drop: `Egg for ${worst.houseName} don drop.`
+    };
+    return `Saved ✅ ${pcm[worst.kind] ?? `${worst.title}.`} I don tell Oga.`;
+  }
+  return `Saved ✅ ${worst.title}. I've told the owner.`;
+}
+
+export function askFix(lang: Lang): string {
+  return lang === 'pcm'
+    ? 'Okay. Send the correct numbers again, voice note or text.'
+    : 'Okay. Send the correct numbers again, by voice note or text.';
+}
+
+export function discarded(lang: Lang): string {
+  return lang === 'pcm' ? 'I don cancel am. Send am again when you ready.' : "Cancelled. Send it again when you're ready.";
+}
+
+export function askHouse(lang: Lang, houseNames: string[], label: string | null): string {
+  const list = houseNames.join(', ');
+  if (lang === 'pcm') {
+    return label
+      ? `Which house be "${label}"? Your houses na ${list}. Send am again with the house name.`
+      : `Which house be this? Your houses na ${list}. Send am again with the house name.`;
+  }
+  return label
+    ? `Which house is "${label}"? Your houses are ${list}. Please send it again with the house name.`
+    : `Which house is this for? Your houses are ${list}. Please send it again with the house name.`;
+}
+
+export function nothingFound(lang: Lang): string {
+  return lang === 'pcm'
+    ? 'I no see any number. Tell me the house, how many die, feed and eggs. Example: "House 2, 5 die, 4 bags feed, 310 eggs."'
+    : 'I couldn\'t find any numbers. Say the house, deaths, feed and eggs. Example: "House 2, 5 dead, 4 bags feed, 310 eggs."';
+}
+
+export function couldNotHear(lang: Lang): string {
+  return lang === 'pcm'
+    ? "I no fit hear the voice note well. Abeg send am again, or type the numbers."
+    : "I couldn't hear that voice note clearly. Please send it again, or type the numbers.";
+}
+
+export function photoSaved(lang: Lang): string {
+  return lang === 'pcm'
+    ? 'Photo don save ✅ Send voice note to talk wetin the photo show.'
+    : 'Photo saved ✅ Send a voice note to say what it shows.';
+}
+
+export function unknownNumber(): string {
+  return "👋 This number isn't on FamodFarmer yet. Ask your farm owner to add you, then send your log again.";
+}
+
+export function reminder(lang: Lang, name: string | null): string {
+  const who = name ? ` ${name}` : '';
+  return lang === 'pcm'
+    ? `Good evening${who} 👋 Time to log today. Send one voice note: house, how many die, feed and eggs.`
+    : `Good evening${who} 👋 Time to log today. Send one voice note: house, deaths, feed and eggs.`;
+}
+
+export function help(lang: Lang): string {
+  return lang === 'pcm'
+    ? 'Send one voice note every evening: house, how many die, feed and eggs. I go read am back make you confirm.'
+    : 'Send one voice note each evening: house, deaths, feed and eggs. I\'ll read it back for you to confirm.';
+}
+
+/** The owner's alert message: what happened, where, and what to do next. */
+export function ownerAlert(a: AlertDraft): string {
+  return `⚠️ ${a.title}\n${a.body}`;
+}
+
+export type ReplyIntent = 'yes' | 'fix' | 'cancel' | 'help' | 'other';
+
+/** Read a short reply to the read-back. Numbered replies work on any phone and in any language. */
+export function classifyReply(text: string): ReplyIntent {
+  const t = text.trim().toLowerCase().replace(/[.!?,]+$/g, '').replace(/\s+/g, ' ');
+  if (/^(1|1️⃣|yes|yeah|yea|yep|ok|okay|correct|na so|e correct|true|confirm|confirmed|👍)( o| sir| ma)?$/.test(t)) return 'yes';
+  if (/^(2|2️⃣|fix|no|nope|wrong|e no correct|no be so|change|edit)( o| sir| ma)?$/.test(t)) return 'fix';
+  if (/^(cancel|stop|forget it|leave am)$/.test(t)) return 'cancel';
+  if (/^(help|hi|hello|good (morning|afternoon|evening)|how far)$/.test(t)) return 'help';
+  return 'other';
+}

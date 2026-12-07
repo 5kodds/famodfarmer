@@ -1,0 +1,48 @@
+// Speech to text and reading the numbers. Both sit behind the Reader interface, so either can be swapped.
+import type { Reader } from './core/bot.ts';
+import { LOG_TOOL, normaliseParse, systemPrompt } from './core/parse.ts';
+
+/**
+ * Speech to text through any OpenAI-compatible /audio/transcriptions endpoint
+ * (OpenAI, Groq and others offer one). Configure with STT_API_URL, STT_API_KEY and STT_MODEL.
+ * WhatsApp voice notes arrive as Ogg/Opus, which these endpoints accept.
+ */
+async function transcribe(audio: Uint8Array, mime: string): Promise<string> {
+  const url = Deno.env.get('STT_API_URL') ?? 'https://api.openai.com/v1/audio/transcriptions';
+  const key = Deno.env.get('STT_API_KEY');
+  if (!key) throw new Error('STT_API_KEY is not set');
+  const ext = mime.includes('ogg') ? 'ogg' : mime.includes('mpeg') ? 'mp3' : mime.includes('mp4') || mime.includes('m4a') ? 'm4a' : 'ogg';
+  const form = new FormData();
+  form.append('file', new Blob([audio.slice()], { type: mime.split(';')[0] }), `voice.${ext}`);
+  form.append('model', Deno.env.get('STT_MODEL') ?? 'whisper-1');
+  // A hint with farm words helps the model with Pidgin and Nigerian accents.
+  form.append('prompt', 'Poultry farm daily report from Nigeria, often in Pidgin: house, pen, birds die, dead, bags of feed, crates, eggs, water, vaccine, Oga.');
+  const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form });
+  if (!res.ok) throw new Error(`transcription failed: ${res.status} ${await res.text()}`);
+  const json = await res.json();
+  return String(json.text ?? '');
+}
+
+/** Claude reads the transcript into the fixed log fields by calling the record_farm_log tool. */
+async function parse(text: string, houseNames: string[], today: string) {
+  const key = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!key) throw new Error('ANTHROPIC_API_KEY is not set');
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-haiku-5-5',
+      max_tokens: 1024,
+      system: systemPrompt(houseNames, today),
+      tools: [LOG_TOOL],
+      tool_choice: { type: 'tool', name: LOG_TOOL.name },
+      messages: [{ role: 'user', content: text.slice(0, 4000) }]
+    })
+  });
+  if (!res.ok) throw new Error(`parse failed: ${res.status} ${await res.text()}`);
+  const json = await res.json();
+  const call = (json.content ?? []).find((c: { type: string }) => c.type === 'tool_use');
+  return normaliseParse(call?.input);
+}
+
+export const aiReader: Reader = { transcribe, parse };

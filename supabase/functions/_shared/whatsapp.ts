@@ -1,0 +1,114 @@
+// WhatsApp through Meta's Cloud API. Swapping provider means writing another Channel like this one.
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
+import type { Channel, Inbound } from './core/bot.ts';
+
+const API = `https://graph.facebook.com/${Deno.env.get('WHATSAPP_API_VERSION') ?? 'v23.0'}`;
+const token = () => Deno.env.get('WHATSAPP_TOKEN') ?? '';
+const phoneNumberId = () => Deno.env.get('WHATSAPP_PHONE_NUMBER_ID') ?? '';
+const TEMPLATE_LANG = Deno.env.get('WHATSAPP_TEMPLATE_LANG') ?? 'en';
+const WINDOW_MS = 24 * 3600 * 1000;
+
+/** Check Meta's X-Hub-Signature-256 header against the raw request body. */
+export async function verifySignature(rawBody: string, header: string | null): Promise<boolean> {
+  const secret = Deno.env.get('WHATSAPP_APP_SECRET');
+  if (!secret || !header?.startsWith('sha256=')) return false;
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(rawBody)));
+  const expected = Array.from(mac, (b) => b.toString(16).padStart(2, '0')).join('');
+  const given = header.slice('sha256='.length);
+  if (given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < given.length; i++) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
+export interface WaMessage {
+  id: string;
+  from: string;
+  type: string;
+  text?: { body: string };
+  audio?: { id: string };
+  voice?: { id: string };
+  image?: { id: string; caption?: string };
+  interactive?: { button_reply?: { title: string }; list_reply?: { title: string } };
+  button?: { text: string };
+}
+
+/** Pull the incoming messages out of a webhook payload (status updates are skipped). */
+export function messagesFrom(payload: unknown): WaMessage[] {
+  const out: WaMessage[] = [];
+  const p = payload as { entry?: { changes?: { value?: { messages?: WaMessage[] } }[] }[] };
+  for (const e of p.entry ?? []) for (const c of e.changes ?? []) for (const m of c.value?.messages ?? []) out.push(m);
+  return out;
+}
+
+export function toInbound(m: WaMessage): Inbound {
+  const phone = m.from;
+  if (m.type === 'text' && m.text) return { phone, kind: 'text', text: m.text.body };
+  if (m.type === 'button' && m.button) return { phone, kind: 'text', text: m.button.text };
+  if (m.type === 'interactive' && m.interactive) {
+    return { phone, kind: 'text', text: m.interactive.button_reply?.title ?? m.interactive.list_reply?.title ?? '' };
+  }
+  if (m.type === 'audio' && (m.audio || m.voice)) return { phone, kind: 'audio', mediaId: (m.audio ?? m.voice)!.id };
+  if (m.type === 'image' && m.image) return { phone, kind: 'image', mediaId: m.image.id, caption: m.image.caption };
+  return { phone, kind: 'other' };
+}
+
+async function send(body: Record<string, unknown>): Promise<string | null> {
+  const res = await fetch(`${API}/${phoneNumberId()}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', ...body })
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    console.error('WhatsApp send failed', res.status, JSON.stringify(json));
+    return null;
+  }
+  return json?.messages?.[0]?.id ?? null;
+}
+
+export function whatsappChannel(db: SupabaseClient): Channel {
+  const log = async (phone: string, kind: string, text: string, id: string | null, payload?: unknown) => {
+    await db.from('wa_messages').insert({ direction: 'out', phone, kind, body: text, wa_message_id: id, payload: payload ?? null });
+  };
+
+  const inWindow = async (phone: string) => {
+    const { data } = await db.from('wa_contacts').select('last_inbound_at').eq('phone', phone).maybeSingle();
+    return !!data && Date.now() - new Date(data.last_inbound_at).getTime() < WINDOW_MS - 5 * 60 * 1000;
+  };
+
+  return {
+    async reply(phone, text) {
+      const id = await send({ to: phone, type: 'text', text: { body: text, preview_url: false } });
+      await log(phone, 'text', text, id);
+    },
+
+    async notify(phone, text, template) {
+      if (await inWindow(phone)) {
+        const id = await send({ to: phone, type: 'text', text: { body: text, preview_url: false } });
+        await log(phone, 'text', text, id);
+        return;
+      }
+      const id = await send({
+        to: phone,
+        type: 'template',
+        template: {
+          name: template.name,
+          language: { code: TEMPLATE_LANG },
+          components: [{ type: 'body', parameters: template.params.map((t) => ({ type: 'text', text: t.slice(0, 1000) })) }]
+        }
+      });
+      await log(phone, `template:${template.name}`, text, id, template);
+    },
+
+    async download(mediaId) {
+      const meta = await fetch(`${API}/${mediaId}`, { headers: { Authorization: `Bearer ${token()}` } });
+      if (!meta.ok) throw new Error(`media lookup failed: ${meta.status}`);
+      const { url, mime_type } = await meta.json();
+      const file = await fetch(url, { headers: { Authorization: `Bearer ${token()}` } });
+      if (!file.ok) throw new Error(`media download failed: ${file.status}`);
+      return { bytes: new Uint8Array(await file.arrayBuffer()), mime: mime_type ?? file.headers.get('content-type') ?? 'application/octet-stream' };
+    }
+  };
+}

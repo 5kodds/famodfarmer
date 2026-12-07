@@ -1,0 +1,10 @@
+# Supabase CLI settings for FamodFarmer (project ref: tanbghqwvkjwgrcgawlx).
+project_id = "famodfarmer"
+
+# Meta calls the webhook without a Supabase JWT; the function checks Meta's signature instead.
+[functions.whatsapp-webhook]
+verify_jwt = false
+
+# pg_cron calls this with a shared secret (x-cron-secret) instead of a JWT.
+[functions.daily-jobs]
+verify_jwt = false

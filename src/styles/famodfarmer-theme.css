@@ -1,0 +1,89 @@
+/**
+ * ODS theme "famodfarmer": leaf green replaces the ODS violet accent.
+ * Values come from the FamodFarmer brand and design system (Dec 2026).
+ * Load after ods-tokens.css; set data-ods-theme="famodfarmer" on the same element as data-ods-mode.
+ *
+ * Product-local until the theme is added to the ODS repo as tokens/themes/famodfarmer/
+ * (proposal: move these values there and import the generated file instead).
+ */
+@layer ods.tokens {
+  [data-ods-theme='famodfarmer'] {
+    --ods-color-leaf-100: #e2f0e5;
+    --ods-color-leaf-150: #b4eac3;
+    --ods-color-leaf-200: #c6e2cd;
+    --ods-color-leaf-250: #8edca5;
+    --ods-color-leaf-300: #6fd08c;
+    --ods-color-leaf-600: #1f6b3a;
+    --ods-color-leaf-700: #19572f;
+    --ods-color-leaf-800: #12431f;
+    --ods-color-leaf-alpha-16: rgb(111 208 140 / 0.16);
+    --ods-color-leaf-alpha-22: rgb(111 208 140 / 0.22);
+    --ods-color-leaf-alpha-28: rgb(111 208 140 / 0.28);
+    --ods-color-olive-300: #c9d36a;
+    --ods-color-olive-600: #7a7f12;
+    --ods-color-harvest-300: #ffb547;
+    --ods-color-harvest-600: #b8651f;
+  }
+
+  [data-ods-theme='famodfarmer'],
+  [data-ods-theme='famodfarmer'][data-ods-mode='light'] {
+    --ods-color-action-primary-bg: var(--ods-color-leaf-600);
+    --ods-color-action-primary-bg-hover: var(--ods-color-leaf-700);
+    --ods-color-action-primary-bg-active: var(--ods-color-leaf-800);
+    --ods-color-action-primary-tint: var(--ods-color-leaf-100);
+    --ods-color-action-primary-tint-hover: var(--ods-color-leaf-200);
+    --ods-color-action-primary-text: var(--ods-color-leaf-600);
+    --ods-color-action-primary-text-hover: var(--ods-color-leaf-700);
+    --ods-color-text-link: var(--ods-color-leaf-600);
+    --ods-color-focus-ring: var(--ods-color-leaf-600);
+    --ods-color-focus-halo: var(--ods-color-leaf-100);
+    --ods-color-data-spectrum-start: var(--ods-color-leaf-600);
+    --ods-color-data-spectrum-mid: var(--ods-color-olive-600);
+    --ods-color-data-spectrum-end: var(--ods-color-harvest-600);
+    --ods-color-data-highlight: var(--ods-color-leaf-600);
+    --ods-elevation-glow-primary: 0px 0px 0px 0px rgb(0 0 0 / 0);
+    --ods-gradient-spectrum: linear-gradient(90deg, var(--ods-color-data-spectrum-start), var(--ods-color-data-spectrum-mid), var(--ods-color-data-spectrum-end));
+  }
+
+  @media (prefers-color-scheme: dark) {
+    [data-ods-theme='famodfarmer']:not([data-ods-mode='light']) {
+      --ods-color-action-primary-bg: var(--ods-color-leaf-300);
+      --ods-color-action-primary-bg-hover: var(--ods-color-leaf-250);
+      --ods-color-action-primary-bg-active: var(--ods-color-leaf-150);
+      --ods-color-action-primary-tint: var(--ods-color-leaf-alpha-16);
+      --ods-color-action-primary-tint-hover: var(--ods-color-leaf-alpha-28);
+      --ods-color-action-primary-text: var(--ods-color-leaf-300);
+      --ods-color-action-primary-text-hover: var(--ods-color-leaf-250);
+      --ods-color-text-link: var(--ods-color-leaf-300);
+      --ods-color-focus-ring: var(--ods-color-leaf-300);
+      --ods-color-focus-halo: var(--ods-color-leaf-alpha-16);
+      --ods-color-data-spectrum-start: var(--ods-color-leaf-300);
+      --ods-color-data-spectrum-mid: var(--ods-color-olive-300);
+      --ods-color-data-spectrum-end: var(--ods-color-harvest-300);
+      --ods-color-data-highlight: var(--ods-color-leaf-300);
+      --ods-color-nav-side-active-bg: var(--ods-color-leaf-300);
+      --ods-elevation-glow-primary: 0px 8px 24px 0px var(--ods-color-leaf-alpha-22);
+      --ods-gradient-spectrum: linear-gradient(90deg, var(--ods-color-data-spectrum-start), var(--ods-color-data-spectrum-mid), var(--ods-color-data-spectrum-end));
+    }
+  }
+
+  [data-ods-theme='famodfarmer'][data-ods-mode='dark'] {
+    --ods-color-action-primary-bg: var(--ods-color-leaf-300);
+    --ods-color-action-primary-bg-hover: var(--ods-color-leaf-250);
+    --ods-color-action-primary-bg-active: var(--ods-color-leaf-150);
+    --ods-color-action-primary-tint: var(--ods-color-leaf-alpha-16);
+    --ods-color-action-primary-tint-hover: var(--ods-color-leaf-alpha-28);
+    --ods-color-action-primary-text: var(--ods-color-leaf-300);
+    --ods-color-action-primary-text-hover: var(--ods-color-leaf-250);
+    --ods-color-text-link: var(--ods-color-leaf-300);
+    --ods-color-focus-ring: var(--ods-color-leaf-300);
+    --ods-color-focus-halo: var(--ods-color-leaf-alpha-16);
+    --ods-color-data-spectrum-start: var(--ods-color-leaf-300);
+    --ods-color-data-spectrum-mid: var(--ods-color-olive-300);
+    --ods-color-data-spectrum-end: var(--ods-color-harvest-300);
+    --ods-color-data-highlight: var(--ods-color-leaf-300);
+    --ods-color-nav-side-active-bg: var(--ods-color-leaf-300);
+    --ods-elevation-glow-primary: 0px 8px 24px 0px var(--ods-color-leaf-alpha-22);
+    --ods-gradient-spectrum: linear-gradient(90deg, var(--ods-color-data-spectrum-start), var(--ods-color-data-spectrum-mid), var(--ods-color-data-spectrum-end));
+  }
+}

@@ -1,0 +1,103 @@
+// Loads the owner's farm from Supabase and keeps the last copy on the phone,
+// so the dashboard still opens with the last numbers when there is no signal.
+import { supabase } from './supabase.ts';
+import type { AlertRow, Dashboard, FlockRow, LogRow, MemberRow, Role } from './types.ts';
+
+const CACHE_KEY = 'ff-dashboard';
+const DAYS = 30;
+
+export function cachedDashboard(): Dashboard | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    return raw ? (JSON.parse(raw) as Dashboard) : null;
+  } catch {
+    return null;
+  }
+}
+
+function cache(d: Dashboard) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(d));
+  } catch {
+    /* storage full or blocked: the app still works, just without the offline copy */
+  }
+}
+
+export function clearCache() {
+  try {
+    localStorage.removeItem(CACHE_KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+/** Null when the signed-in person isn't on any farm yet. */
+export async function loadDashboard(): Promise<Dashboard | null> {
+  if (!supabase) throw new Error('No backend configured');
+  const { data: auth } = await supabase.auth.getUser();
+  const userId = auth.user?.id;
+  if (!userId) throw new Error('Not signed in');
+
+  // Link this phone number to any farm that lists it (first sign-in, or a farm added later).
+  await supabase.rpc('claim_memberships');
+
+  const { data: mine, error: e1 } = await supabase
+    .from('farm_members').select('farm_id, role').eq('user_id', userId).order('created_at').limit(1);
+  if (e1) throw e1;
+  if (!mine?.length) return null;
+  const farmId = mine[0].farm_id as string;
+  const myRole = mine[0].role as Role;
+
+  const since = new Date(Date.now() - DAYS * 86400000).toISOString().slice(0, 10);
+  const [farm, houses, flocks, logs, alerts, members, totals] = await Promise.all([
+    supabase.from('farms').select('*').eq('id', farmId).single(),
+    supabase.from('houses').select('id, name, sort').eq('farm_id', farmId).order('sort').order('name'),
+    supabase.from('flocks').select('id, house_id, kind, breed, start_date, birds_start').eq('farm_id', farmId).eq('status', 'active'),
+    supabase.from('daily_logs')
+      .select('house_id, log_date, dead, feed_bags, feed_kg, water_litres, eggs, notes, source, updated_at, farm_members(name)')
+      .eq('farm_id', farmId).gte('log_date', since).order('log_date', { ascending: false }),
+    supabase.from('alerts').select('*').eq('farm_id', farmId).order('created_at', { ascending: false }).limit(100),
+    supabase.from('farm_members').select('id, name, phone, role, user_id').eq('farm_id', farmId).order('role').order('name'),
+    supabase.from('flock_totals').select('flock_id, dead_total')
+  ]);
+  for (const r of [farm, houses, flocks, logs, alerts, members, totals]) if (r.error) throw r.error;
+  const deadTotal = new Map((totals.data ?? []).map((t) => [t.flock_id as string, Number(t.dead_total)]));
+
+  const f = farm.data!;
+  const d: Dashboard = {
+    farm: {
+      id: f.id, name: f.name, location: f.location, timezone: f.timezone,
+      reminderTime: String(f.reminder_time).slice(0, 5), feedBagKg: Number(f.feed_bag_kg)
+    },
+    houses: houses.data ?? [],
+    flocks: (flocks.data ?? []).map((x): FlockRow => ({
+      id: x.id, houseId: x.house_id, kind: x.kind, breed: x.breed, startDate: x.start_date, birdsStart: x.birds_start,
+      deadTotal: deadTotal.get(x.id) ?? 0
+    })),
+    logs: (logs.data ?? []).map((x: any): LogRow => ({
+      houseId: x.house_id, date: x.log_date, dead: num(x.dead), feedBags: num(x.feed_bags), feedKg: num(x.feed_kg),
+      waterLitres: num(x.water_litres), eggs: num(x.eggs), notes: x.notes, source: x.source,
+      loggedBy: x.farm_members?.name ?? null, updatedAt: x.updated_at
+    })),
+    alerts: (alerts.data ?? []).map((x): AlertRow => ({
+      id: x.id, houseId: x.house_id, kind: x.kind, severity: x.severity, title: x.title, body: x.body,
+      date: x.log_date, status: x.status, handledNote: x.handled_note, createdAt: x.created_at
+    })),
+    members: (members.data ?? []).map((x): MemberRow => ({
+      id: x.id, name: x.name, phone: x.phone, role: x.role, isMe: x.user_id === userId
+    })),
+    myRole,
+    syncedAt: new Date().toISOString(),
+    demo: false
+  };
+  cache(d);
+  return d;
+}
+
+export async function markAlertHandled(alertId: string, note: string): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.rpc('handle_alert', { alert_id: alertId, note });
+  if (error) throw error;
+}

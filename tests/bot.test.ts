@@ -1,0 +1,165 @@
+// The whole WhatsApp conversation, run against an in-memory farm. No network, no keys.
+import { describe, expect, it, beforeEach } from 'vitest';
+import { handleInbound, type Deps, type Member, type Pending, type Store } from '../supabase/functions/_shared/core/bot.ts';
+import type { AlertDraft, DayLog, MatchedEntry, ParseResult } from '../supabase/functions/_shared/core/types.ts';
+
+const HAND = '2348011111111';
+const OWNER = '2348022222222';
+
+function makeFarm() {
+  const members: Member[] = [
+    { id: 'm-hand', farmId: 'f1', name: 'Musa', phone: HAND, role: 'hand', lang: 'en' },
+    { id: 'm-owner', farmId: 'f1', name: 'Mrs Adeyemi', phone: OWNER, role: 'owner', lang: 'en' }
+  ];
+  const houses = [{ id: 'h1', name: 'House 1' }, { id: 'h2', name: 'House 2' }];
+  const pendings: (Pending & { memberId: string; state: string })[] = [];
+  const logs: { houseId: string; logDate: string; entry: MatchedEntry; feedKg: number | null }[] = [];
+  const alerts: AlertDraft[] = [];
+  // A quiet week in House 2: 1 dead a day, 4 bags (100 kg) of feed.
+  const history: DayLog[] = ['2026-12-06', '2026-12-05', '2026-12-04', '2026-12-03', '2026-12-02']
+    .map((date) => ({ date, dead: 1, feedKg: 100, eggs: null }));
+
+  const store: Store = {
+    findMember: async (phone) => members.find((m) => m.phone === phone) ?? null,
+    farm: async () => ({ id: 'f1', name: 'Adeyemi Farms', timezone: 'Africa/Lagos', feedBagKg: 25 }),
+    houses: async () => houses,
+    setMemberLang: async (id, lang) => { members.find((m) => m.id === id)!.lang = lang; },
+    openPending: async (memberId) =>
+      [...pendings].reverse().find((p) => p.memberId === memberId && (p.state === 'awaiting_confirm' || p.state === 'fixing')) ?? null,
+    createPending: async (p) => {
+      const id = `p${pendings.length + 1}`;
+      pendings.push({ id, memberId: p.memberId, status: 'awaiting_confirm', state: 'awaiting_confirm', entries: p.entries, lang: p.lang, logDate: p.logDate, source: p.source, transcript: p.transcript });
+      return id;
+    },
+    setPendingStatus: async (id, status) => {
+      const p = pendings.find((x) => x.id === id)!;
+      p.state = status;
+      if (status === 'fixing') p.status = 'fixing';
+    },
+    activeFlock: async (houseId) => ({ id: `flock-${houseId}`, kind: 'broiler', birdsStart: 2000 }),
+    saveLog: async (l) => {
+      const i = logs.findIndex((x) => x.houseId === l.houseId && x.logDate === l.logDate);
+      if (i >= 0) logs.splice(i, 1);
+      logs.push({ houseId: l.houseId, logDate: l.logDate, entry: l.entry, feedKg: l.feedKg });
+    },
+    history: async (houseId) => (houseId === 'h2' ? history : []),
+    deadSinceStart: async (flockId) => logs.filter((l) => `flock-${l.houseId}` === flockId).reduce((s, l) => s + (l.entry.dead ?? 0), 5),
+    saveAlerts: async (_f, _d, drafts) => {
+      const fresh = drafts.filter((d) => !alerts.some((a) => a.houseId === d.houseId && a.kind === d.kind));
+      alerts.push(...fresh);
+      return fresh;
+    },
+    alertRecipients: async () => members.filter((m) => m.role !== 'hand').map((m) => ({ phone: m.phone, lang: m.lang })),
+    savePhoto: async () => 'f1/2026-12-07/photo.jpg'
+  };
+  return { members, pendings, logs, alerts, store };
+}
+
+/** A stand-in for the language model: reads "House N, X dead, Y bags, Z eggs" in English or Pidgin. */
+function fakeParse(text: string): ParseResult {
+  const t = text.toLowerCase();
+  const house = t.match(/house (\w+)/)?.[1];
+  const dead = t.match(/(\d+) (?:birds )?(?:dead|die)/)?.[1];
+  const bags = t.match(/(\d+) bags?/)?.[1];
+  const eggs = t.match(/(?:eggs (?:na )?)?(\d+) eggs|eggs (?:na )?(\d+)/);
+  const pidgin = /\b(die|na|dey|don)\b/.test(t);
+  if (!house && !dead) return { entries: [], lang: pidgin ? 'pcm' : 'en', unclear: [] };
+  return {
+    lang: pidgin ? 'pcm' : 'en',
+    unclear: [],
+    entries: [{
+      houseLabel: house ? `House ${house}` : null,
+      dead: dead ? Number(dead) : null,
+      feedBags: bags ? Number(bags) : null,
+      feedKg: null, waterLitres: null,
+      eggs: eggs ? Number(eggs[1] ?? eggs[2]) : null,
+      notes: null
+    }]
+  };
+}
+
+describe('WhatsApp conversation', () => {
+  let farm: ReturnType<typeof makeFarm>;
+  let sent: { to: string; text: string; template?: string }[];
+  let deps: Deps;
+
+  beforeEach(() => {
+    farm = makeFarm();
+    sent = [];
+    deps = {
+      store: farm.store,
+      channel: {
+        reply: async (to, text) => { sent.push({ to, text }); },
+        notify: async (to, text, t) => { sent.push({ to, text, template: t.name }); },
+        download: async () => ({ bytes: new Uint8Array([1, 2, 3]), mime: 'audio/ogg' })
+      },
+      reader: {
+        transcribe: async () => 'House 2, 5 birds die today, we give 4 bags feed, eggs na 310',
+        parse: async (text) => fakeParse(text)
+      },
+      now: () => new Date('2026-12-07T17:30:00Z') // 18:30 in Lagos
+    };
+  });
+
+  const last = () => sent[sent.length - 1];
+
+  it('reads a Pidgin voice note back, saves on "1", and alerts the owner', async () => {
+    await handleInbound({ phone: HAND, kind: 'audio', mediaId: 'a1' }, deps);
+    expect(last()).toEqual({ to: HAND, text: 'House 2: 5 dead, 4 bags feed, 310 eggs.\nNa so? Reply 1 Yes, 2 Fix.' });
+    expect(farm.logs).toHaveLength(0); // nothing saved before the yes
+
+    await handleInbound({ phone: HAND, kind: 'text', text: '1' }, deps);
+    expect(farm.logs).toEqual([
+      expect.objectContaining({ houseId: 'h2', logDate: '2026-12-07', feedKg: 100, entry: expect.objectContaining({ dead: 5, eggs: 310 }) })
+    ]);
+    expect(farm.alerts.map((a) => a.kind)).toEqual(['mortality_high']);
+    expect(sent.find((s) => s.to === HAND && s.text.startsWith('Saved'))?.text).toBe('Saved ✅ Death for House 2 pass normal. I don tell Oga.');
+    expect(last()).toMatchObject({ to: OWNER, template: 'ff_alert' });
+    expect(last().text).toContain('Mortality is up in House 2');
+    expect(farm.members[0].lang).toBe('pcm'); // the bot now answers this farm hand in Pidgin
+  });
+
+  it('lets the farm hand fix a wrong number before saving', async () => {
+    await handleInbound({ phone: HAND, kind: 'text', text: 'House 1, 2 dead, 3 bags feed' }, deps);
+    await handleInbound({ phone: HAND, kind: 'text', text: '2' }, deps);
+    expect(last().text).toBe('Okay. Send the correct numbers again, by voice note or text.');
+    await handleInbound({ phone: HAND, kind: 'text', text: 'House 1, 1 dead, 3 bags feed' }, deps);
+    expect(last().text).toBe('House 1: 1 dead, 3 bags feed.\nCorrect? Reply 1 Yes, 2 Fix.');
+    await handleInbound({ phone: HAND, kind: 'text', text: 'yes' }, deps);
+    expect(farm.logs).toHaveLength(1);
+    expect(farm.logs[0].entry.dead).toBe(1);
+    expect(farm.alerts).toHaveLength(0);
+    expect(last().text).toBe('Saved ✅ Thank you.');
+  });
+
+  it('asks which house when it cannot tell', async () => {
+    await handleInbound({ phone: HAND, kind: 'text', text: 'House 9, 2 dead' }, deps);
+    expect(last().text).toBe('Which house is "House 9"? Your houses are House 1, House 2. Please send it again with the house name.');
+    expect(farm.pendings).toHaveLength(0);
+  });
+
+  it('turns away numbers that are not on a farm', async () => {
+    await handleInbound({ phone: '2348099999999', kind: 'text', text: 'House 1, 2 dead' }, deps);
+    expect(last().text).toContain("isn't on FamodFarmer yet");
+  });
+
+  it('says so when a voice note cannot be heard, and when there are no numbers', async () => {
+    deps.reader.transcribe = async () => '';
+    await handleInbound({ phone: HAND, kind: 'audio', mediaId: 'a2' }, deps);
+    expect(last().text).toContain("couldn't hear");
+    await handleInbound({ phone: HAND, kind: 'text', text: 'the birds look fine' }, deps);
+    expect(last().text).toContain("couldn't find any numbers");
+  });
+
+  it('answers a greeting with how to log, and "1" with nothing pending the same way', async () => {
+    await handleInbound({ phone: HAND, kind: 'text', text: 'Good evening' }, deps);
+    expect(last().text).toContain('Send one voice note each evening');
+    await handleInbound({ phone: HAND, kind: 'text', text: '1' }, deps);
+    expect(farm.logs).toHaveLength(0);
+  });
+
+  it('saves a photo and asks for a voice note about it', async () => {
+    await handleInbound({ phone: HAND, kind: 'image', mediaId: 'i1' }, deps);
+    expect(last().text).toBe('Photo saved ✅ Send a voice note to say what it shows.');
+  });
+});

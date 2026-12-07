@@ -1,0 +1,211 @@
+/* FamodFarmer product CSS: layout and product-only parts, on ODS semantic tokens only. */
+
+body {
+  margin: 0;
+  background: var(--ods-color-bg-canvas);
+  color: var(--ods-color-text-primary);
+  font-family: var(--ods-text-body-md-font-family);
+}
+
+/* Content column: comfortable on a phone, not stretched on a desktop. */
+.ods-shell__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ods-space-4);
+  max-inline-size: 720px;
+}
+
+/* ---------- Brand mark (colours follow light and dark mode) ---------- */
+.ff-mark { flex: none; }
+.ff-mark__leaf { fill: var(--ods-color-action-primary-bg); }
+.ff-mark__vein { stroke: var(--ods-color-action-primary-fg); }
+
+/* ---------- Top bar ---------- */
+.ff-topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ods-space-3);
+}
+.ff-topbar__farm {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: var(--ods-text-heading-sm-font-size);
+  font-weight: var(--ods-text-heading-sm-font-weight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ods-space-1);
+  padding-block: var(--ods-space-1);
+  padding-inline: var(--ods-space-3);
+  border-radius: var(--ods-radius-chip);
+  background: var(--ods-color-bg-subtle);
+  color: var(--ods-color-text-muted);
+  font-size: var(--ods-text-body-sm-font-size);
+  white-space: nowrap;
+}
+.ff-chip[data-offline] {
+  background: var(--ods-color-status-warning-bg);
+  color: var(--ods-color-status-warning-fg);
+}
+
+/* ---------- Page title ("Your flock, today") ---------- */
+.ff-title { display: flex; flex-direction: column; gap: var(--ods-space-1); }
+.ff-title__text {
+  margin: 0;
+  font-family: var(--ods-text-display-sm-font-family);
+  font-size: var(--ods-text-display-sm-font-size);
+  font-weight: var(--ods-text-display-sm-font-weight);
+  line-height: var(--ods-text-display-sm-line-height);
+  letter-spacing: var(--ods-text-display-sm-letter-spacing);
+}
+.ff-title__text strong { font-weight: 600; }
+.ff-title__meta {
+  margin: 0;
+  color: var(--ods-color-text-muted);
+  font-size: var(--ods-text-body-sm-font-size);
+}
+
+.ff-actions { display: flex; flex-wrap: wrap; gap: var(--ods-space-2); }
+.ff-section {
+  margin: var(--ods-space-2) 0 0;
+  font-size: var(--ods-text-heading-sm-font-size);
+  font-weight: var(--ods-text-heading-sm-font-weight);
+}
+.ff-card-title { margin-block: 0 var(--ods-space-1); }
+
+/* ---------- Stat tiles ---------- */
+.ff-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ods-layout-gap-sm);
+}
+@media (min-width: 640px) {
+  .ff-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.ff-tile .ods-stat { gap: var(--ods-space-1); }
+.ff-tile__value {
+  font-size: var(--ods-text-data-md-font-size);
+  line-height: var(--ods-text-data-md-line-height);
+}
+@media (min-width: 380px) {
+  .ff-tile__value { font-size: calc(var(--ods-text-data-lg-font-size) * 0.82); }
+}
+
+/* ---------- Lists of rows ---------- */
+.ff-list { padding-block: var(--ods-space-2); }
+.ff-rows { list-style: none; margin: 0; padding: 0; }
+.ff-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ods-space-3);
+  min-block-size: 52px;
+  padding-block: var(--ods-space-2);
+  border-block-end: 1px solid var(--ods-color-border-divider);
+}
+.ff-row:last-child { border-block-end: 0; }
+.ff-row__text { flex: 1; display: flex; flex-direction: column; min-inline-size: 0; }
+.ff-row__title { font-weight: 600; }
+.ff-row__meta {
+  color: var(--ods-color-text-muted);
+  font-size: var(--ods-text-body-sm-font-size);
+}
+.ff-row__meta svg { vertical-align: -2px; }
+
+/* ---------- Flock cards ---------- */
+.ff-flock { display: flex; flex-direction: column; gap: var(--ods-space-3); }
+.ff-flock__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ods-space-2); }
+.ff-flock__head .ods-card__title { margin: 0; }
+.ff-flock__meta { margin: 0; color: var(--ods-color-text-muted); font-size: var(--ods-text-body-sm-font-size); }
+.ff-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ods-space-3);
+  margin: 0;
+}
+@media (min-width: 640px) {
+  .ff-figures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.ff-figures div {
+  padding: var(--ods-space-3);
+  border-radius: var(--ods-radius-tile);
+  background: var(--ods-color-bg-subtle);
+}
+.ff-figures dt { color: var(--ods-color-text-muted); font-size: var(--ods-text-body-sm-font-size); }
+.ff-figures dd {
+  margin: var(--ods-space-1) 0 0;
+  font-family: var(--ods-text-data-md-font-family);
+  font-size: var(--ods-text-data-md-font-size);
+  letter-spacing: var(--ods-text-data-md-letter-spacing);
+}
+
+/* Bar chart (product-side until ODS has a chart component). Values are printed above every bar. */
+.ff-chart { margin: 0; display: flex; flex-direction: column; gap: var(--ods-space-2); }
+.ff-chart__caption { color: var(--ods-color-text-muted); font-size: var(--ods-text-body-sm-font-size); }
+.ff-chart__bars {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--ods-space-1);
+  block-size: 92px;
+}
+.ff-chart__col { display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 2px; block-size: 100%; }
+.ff-chart__value {
+  font-family: var(--ods-text-data-sm-font-family);
+  font-size: 0.6875rem;
+  color: var(--ods-color-text-muted);
+}
+.ff-chart__bar {
+  inline-size: 100%;
+  border-radius: 4px 4px 2px 2px;
+  background: var(--ods-color-data-bar);
+}
+.ff-chart__bar[data-missing] { background: transparent; border: 1px dashed var(--ods-color-border-secondary); }
+.ff-chart__col[data-highlight] .ff-chart__bar { background: var(--ods-color-data-highlight); }
+.ff-chart__col[data-highlight] .ff-chart__value { color: var(--ods-color-text-primary); font-weight: 600; }
+
+/* ---------- Alerts ---------- */
+.ff-alert-card { display: flex; flex-direction: column; gap: var(--ods-space-2); }
+.ff-alert-card[data-status='handled'] { background: var(--ods-color-bg-subtle); }
+.ff-alert-card__head { display: flex; align-items: center; gap: var(--ods-space-2); }
+.ff-alert-card__title {
+  margin: 0;
+  font-size: var(--ods-text-heading-sm-font-size);
+  font-weight: var(--ods-text-heading-sm-font-weight);
+}
+.ff-alert-card__body, .ff-alert-card__note { margin: 0; line-height: 1.5; }
+.ff-alert-card__note { color: var(--ods-color-text-muted); }
+.ff-handle { display: flex; flex-direction: column; gap: var(--ods-space-3); }
+
+/* ---------- Farm ---------- */
+.ff-steps { margin: 0 0 var(--ods-space-3); padding-inline-start: var(--ods-space-5); line-height: 1.6; }
+
+/* ---------- Sign in and full-page states ---------- */
+.ff-center, .ff-signin {
+  min-block-size: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--ods-space-4);
+  box-sizing: border-box;
+}
+.ff-signin__card { inline-size: min(100%, 420px); display: flex; flex-direction: column; gap: var(--ods-space-5); }
+.ff-signin__card form { display: flex; flex-direction: column; gap: var(--ods-space-4); }
+.ff-signin__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--ods-space-2);
+  font-size: var(--ods-text-heading-md-font-size);
+}
+.ff-signin__brand strong { color: var(--ods-color-action-primary-text); }
+.ff-signin__title {
+  margin: 0;
+  font-size: var(--ods-text-display-sm-font-size);
+  font-weight: 300;
+  line-height: var(--ods-text-display-sm-line-height);
+  letter-spacing: var(--ods-text-display-sm-letter-spacing);
+}
+.ff-signin__title strong { font-weight: 600; }
+.ff-signin__demo { margin: 0; text-align: center; font-size: var(--ods-text-body-sm-font-size); }

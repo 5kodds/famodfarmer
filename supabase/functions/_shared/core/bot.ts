@@ -1,0 +1,246 @@
+// The WhatsApp conversation (PRD flow 1): voice note or text in, read-back out, "1 Yes / 2 Fix", save, alert.
+// The bot talks to the database, WhatsApp and the AI models only through the interfaces below,
+// so the whole conversation can be tested with fakes (tests/bot.test.ts) and the providers can be swapped.
+import { evaluateHouseDay, feedKg } from './alerts.ts';
+import { matchHouse } from './houses.ts';
+import * as say from './messages.ts';
+import type { AlertDraft, DayLog, House, Lang, MatchedEntry, ParseResult } from './types.ts';
+
+export interface Member {
+  id: string;
+  farmId: string;
+  name: string;
+  phone: string;
+  role: 'owner' | 'manager' | 'hand';
+  lang: Lang;
+}
+
+export interface Farm {
+  id: string;
+  name: string;
+  timezone: string;
+  feedBagKg: number;
+}
+
+export interface Flock {
+  id: string;
+  kind: 'broiler' | 'layer';
+  birdsStart: number;
+}
+
+export type Source = 'whatsapp_voice' | 'whatsapp_text';
+
+export interface Pending {
+  id: string;
+  status: 'awaiting_confirm' | 'fixing';
+  entries: MatchedEntry[];
+  lang: Lang;
+  logDate: string;
+  source: Source;
+  transcript: string | null;
+}
+
+export interface Store {
+  findMember(phone: string): Promise<Member | null>;
+  farm(farmId: string): Promise<Farm>;
+  houses(farmId: string): Promise<House[]>;
+  setMemberLang(memberId: string, lang: Lang): Promise<void>;
+  /** The member's latest unresolved entry from the last 24 hours, if any. */
+  openPending(memberId: string): Promise<Pending | null>;
+  createPending(p: {
+    farmId: string; memberId: string; source: Source; rawText: string | null; transcript: string | null;
+    parsed: ParseResult; entries: MatchedEntry[]; lang: Lang; logDate: string; replaces: string | null;
+  }): Promise<string>;
+  setPendingStatus(id: string, status: 'fixing' | 'confirmed' | 'discarded'): Promise<void>;
+  activeFlock(houseId: string): Promise<Flock | null>;
+  /** Saves (or replaces) the house's log for the day. */
+  saveLog(log: {
+    farmId: string; houseId: string; flockId: string | null; logDate: string; entry: MatchedEntry;
+    feedKg: number | null; source: Source; memberId: string; transcript: string | null;
+  }): Promise<void>;
+  /** Logs before `beforeDate`, newest first. */
+  history(houseId: string, beforeDate: string, days: number): Promise<DayLog[]>;
+  deadSinceStart(flockId: string): Promise<number>;
+  /** Stores alerts and returns only those that are new (one per house, kind and day). */
+  saveAlerts(farmId: string, logDate: string, alerts: AlertDraft[]): Promise<AlertDraft[]>;
+  alertRecipients(farmId: string): Promise<{ phone: string; lang: Lang }[]>;
+  savePhoto(farmId: string, logDate: string, bytes: Uint8Array, mime: string): Promise<string>;
+}
+
+export interface Channel {
+  /** A free-form reply. Inside WhatsApp's 24-hour window this always delivers. */
+  reply(phone: string, text: string): Promise<void>;
+  /** A message the farm didn't ask for (alerts, reminders): text inside the window, else an approved template. */
+  notify(phone: string, text: string, template: { name: string; params: string[] }): Promise<void>;
+  download(mediaId: string): Promise<{ bytes: Uint8Array; mime: string }>;
+}
+
+export interface Reader {
+  transcribe(audio: Uint8Array, mime: string): Promise<string>;
+  parse(text: string, houseNames: string[], today: string): Promise<ParseResult>;
+}
+
+export type Inbound =
+  | { phone: string; kind: 'text'; text: string }
+  | { phone: string; kind: 'audio'; mediaId: string }
+  | { phone: string; kind: 'image'; mediaId: string; caption?: string }
+  | { phone: string; kind: 'other' };
+
+export interface Deps {
+  store: Store;
+  channel: Channel;
+  reader: Reader;
+  now?: () => Date;
+}
+
+/** Today's date (YYYY-MM-DD) on the farm's clock. */
+export function farmDate(now: Date, timezone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
+  const { store, channel } = deps;
+  const member = await store.findMember(msg.phone);
+  if (!member) {
+    await channel.reply(msg.phone, say.unknownNumber());
+    return;
+  }
+  const farm = await store.farm(member.farmId);
+  const today = farmDate((deps.now ?? (() => new Date()))(), farm.timezone);
+  const lang = member.lang;
+
+  if (msg.kind === 'other') {
+    await channel.reply(msg.phone, say.help(lang));
+    return;
+  }
+
+  if (msg.kind === 'image') {
+    const media = await channel.download(msg.mediaId);
+    await store.savePhoto(farm.id, today, media.bytes, media.mime);
+    if (msg.caption && msg.caption.trim()) {
+      await readAndAsk(msg.caption, 'whatsapp_text', null, member, farm, today, deps);
+    } else {
+      await channel.reply(msg.phone, say.photoSaved(lang));
+    }
+    return;
+  }
+
+  if (msg.kind === 'text') {
+    const intent = say.classifyReply(msg.text);
+    const pending = await store.openPending(member.id);
+    if (pending && pending.status === 'awaiting_confirm') {
+      if (intent === 'yes') return confirm(pending, member, farm, deps);
+      if (intent === 'fix') {
+        await store.setPendingStatus(pending.id, 'fixing');
+        await channel.reply(msg.phone, say.askFix(pending.lang));
+        return;
+      }
+    }
+    if (pending && intent === 'cancel') {
+      await store.setPendingStatus(pending.id, 'discarded');
+      await channel.reply(msg.phone, say.discarded(pending.lang));
+      return;
+    }
+    if (intent !== 'other') {
+      await channel.reply(msg.phone, say.help(lang));
+      return;
+    }
+    await readAndAsk(msg.text, 'whatsapp_text', null, member, farm, today, deps);
+    return;
+  }
+
+  // Voice note
+  let transcript = '';
+  try {
+    const media = await channel.download(msg.mediaId);
+    transcript = (await deps.reader.transcribe(media.bytes, media.mime)).trim();
+  } catch (e) {
+    console.error('transcription failed', e);
+  }
+  if (!transcript) {
+    await channel.reply(msg.phone, say.couldNotHear(lang));
+    return;
+  }
+  await readAndAsk(transcript, 'whatsapp_voice', transcript, member, farm, today, deps);
+}
+
+/** Read the numbers, match the houses, and send the read-back for a yes or a fix. */
+async function readAndAsk(
+  text: string, source: Source, transcript: string | null,
+  member: Member, farm: Farm, today: string, deps: Deps
+): Promise<void> {
+  const { store, channel, reader } = deps;
+  const houses = await store.houses(farm.id);
+  const parsed = await reader.parse(text, houses.map((h) => h.name), today);
+  const lang = parsed.lang;
+  if (lang !== member.lang) await store.setMemberLang(member.id, lang);
+
+  if (parsed.entries.length === 0) {
+    await channel.reply(member.phone, say.nothingFound(lang));
+    return;
+  }
+
+  const matched: MatchedEntry[] = [];
+  for (const e of parsed.entries) {
+    const house = matchHouse(e.houseLabel, houses);
+    if (!house) {
+      await channel.reply(member.phone, say.askHouse(lang, houses.map((h) => h.name), e.houseLabel));
+      return;
+    }
+    const { houseLabel: _label, ...fields } = e;
+    void _label;
+    // Two entries for the same house (said twice) merge, later values winning.
+    const existing = matched.find((m) => m.houseId === house.id);
+    if (existing) {
+      for (const [k, v] of Object.entries(fields)) if (v !== null) (existing as unknown as Record<string, unknown>)[k] = v;
+    } else {
+      matched.push({ houseId: house.id, houseName: house.name, ...fields });
+    }
+  }
+
+  const previous = await store.openPending(member.id);
+  if (previous) await store.setPendingStatus(previous.id, 'discarded');
+  await store.createPending({
+    farmId: farm.id, memberId: member.id, source, rawText: source === 'whatsapp_text' ? text : null, transcript,
+    parsed, entries: matched, lang, logDate: today, replaces: previous?.id ?? null
+  });
+  await channel.reply(member.phone, say.readBack(matched, lang, parsed.unclear));
+}
+
+/** The farm hand said yes: save each house's log, run the alert rules, tell the owner. */
+async function confirm(p: Pending, member: Member, farm: Farm, deps: Deps): Promise<void> {
+  const { store, channel } = deps;
+  const newAlerts: AlertDraft[] = [];
+
+  for (const entry of p.entries) {
+    const flock = await store.activeFlock(entry.houseId);
+    const kg = feedKg(entry.feedKg, entry.feedBags, farm.feedBagKg);
+    await store.saveLog({
+      farmId: farm.id, houseId: entry.houseId, flockId: flock?.id ?? null, logDate: p.logDate, entry,
+      feedKg: kg, source: p.source, memberId: member.id, transcript: p.transcript
+    });
+    if (!flock) continue;
+    const history = await store.history(entry.houseId, p.logDate, 7);
+    const deadBefore = await store.deadSinceStart(flock.id); // includes today's saved log
+    const birdsAlive = Math.max(flock.birdsStart - deadBefore + (entry.dead ?? 0), 0);
+    const drafts = evaluateHouseDay({
+      houseId: entry.houseId, houseName: entry.houseName, flockKind: flock.kind, birdsAlive,
+      today: { date: p.logDate, dead: entry.dead, feedKg: kg, eggs: entry.eggs },
+      history
+    });
+    newAlerts.push(...(await store.saveAlerts(farm.id, p.logDate, drafts)));
+  }
+
+  await store.setPendingStatus(p.id, 'confirmed');
+  await channel.reply(member.phone, say.saved(p.lang, newAlerts));
+
+  if (newAlerts.length) {
+    const recipients = await store.alertRecipients(farm.id);
+    for (const r of recipients) {
+      if (r.phone === member.phone) continue;
+      for (const a of newAlerts) {
+        await channel.notify(r.phone, say.ownerAlert(a), { name: 'ff_alert', params: [a.title, a.body] });
+      }
+    }
+  }
+}

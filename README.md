@@ -1,0 +1,74 @@
+# FamodFarmer
+
+**Farm records that talk back.** Farm hands log the day with one WhatsApp voice note, in English or Nigerian Pidgin. FamodFarmer reads it back for a yes or a fix, saves it, and warns the farm owner when the numbers look wrong.
+
+Built in public for commercial poultry farms in Nigeria, on cheap Android phones with weak signal and expensive data. Follow along on X: [@OlaseniOtusanya](https://x.com/OlaseniOtusanya).
+
+> Status: Phase 1, in build. The WhatsApp bot and the owner dashboard are ready for the first pilot farms. Fields, alert rules and prices will change after the pilot interviews.
+
+## How it works
+
+```
+Farm hand ──voice note──▶ WhatsApp ──▶ whatsapp-webhook ──▶ speech to text ──▶ Claude reads the numbers
+    ▲                                                                                   │
+    └───── "House 2: 5 dead, 4 bags feed, 310 eggs. Na so? Reply 1 Yes, 2 Fix." ◀───────┘
+                │ 1
+                ▼
+         daily_logs ──▶ alert rules ──▶ owner gets "⚠️ Mortality is up in House 2" on WhatsApp
+                │
+                ▼
+     Owner dashboard (PWA): today, flocks, alerts, farm
+```
+
+- **Nothing is saved until a person confirms it.** The AI only reads; the farm hand says yes or fixes it.
+- **Alerts compare each house with its own normal** (its last 7 days), so a big farm and a small farm are judged fairly. No diagnoses, no drug doses: alerts say what changed and point to the vet.
+- **Works offline.** The dashboard is a PWA: the app and the last numbers stay on the phone.
+
+## What's here
+
+| Path | What it is |
+| --- | --- |
+| `src/` | Owner dashboard: React + TypeScript on the Olaseni Design System (ODS) with the `famodfarmer` theme. Home, Flocks, Alerts, Farm, sign-in by phone. |
+| `supabase/functions/_shared/core/` | The bot's logic, with no outside dependencies: reading replies, matching houses, alert rules, every message in English and Pidgin, and the conversation itself. |
+| `supabase/functions/whatsapp-webhook/` | Receives WhatsApp messages from Meta's Cloud API. |
+| `supabase/functions/daily-jobs/` | Runs hourly: evening reminders, missed-log alerts, vaccinations due. |
+| `supabase/migrations/` | Database schema with row-level security: each farm sees only its own data. |
+| `supabase/scripts/add-farm.sql` | Template for adding a pilot farm, its houses, flocks and team. |
+| `tests/` | Unit tests, including whole WhatsApp conversations run against a fake farm. |
+
+## Run it
+
+```bash
+npm install
+npm run dev          # http://localhost:5173, shows the sample farm until .env.local is set
+npm test             # 46 tests: alert rules, house matching, Pidgin replies, full conversations
+npm run build
+```
+
+Copy `.env.example` to `.env.local` to connect to the Supabase project. Add `?demo` to any address to see the sample farm "Adeyemi Farms" instead.
+
+## Going live: what's left to switch on
+
+The database is set up (Supabase project `tanbghqwvkjwgrcgawlx`, London). These steps need the owner's accounts:
+
+1. **WhatsApp (Meta Cloud API).** Create a Meta app with WhatsApp, get a phone number, a permanent token and the app secret. Point the webhook at `https://tanbghqwvkjwgrcgawlx.supabase.co/functions/v1/whatsapp-webhook` with your verify token, and subscribe to `messages`.
+2. **Message templates.** WhatsApp only allows free text within 24 hours of the farm's last message. Outside that window the bot uses two templates, to create in WhatsApp Manager (category Utility, language English):
+   - `ff_alert`: `⚠️ {{1}}` / `{{2}}`
+   - `ff_log_reminder`: `Good evening {{1}} 👋 Time to log today. Send one voice note: house, deaths, feed and eggs.`
+3. **Function secrets** (Supabase → Edge Functions → Secrets): `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `ANTHROPIC_API_KEY`, `STT_API_KEY` (any OpenAI-compatible speech-to-text endpoint; set `STT_API_URL` and `STT_MODEL` to change provider) and `CRON_SECRET`. See `.env.example`.
+4. **Schedule secret.** In the SQL editor: `select vault.create_secret('<same value as CRON_SECRET>', 'cron_secret');` The hourly schedule is already in place and starts working once this exists.
+5. **Deploys.** Add a `SUPABASE_ACCESS_TOKEN` repository secret on GitHub. After that, every push to `main` runs the tests and deploys both functions.
+6. **Sign-in codes.** Turn on the Phone provider in Supabase Auth and connect an SMS provider (or test numbers for the pilot).
+7. **Pilot farms.** Fill in `supabase/scripts/add-farm.sql` for each farm and run it.
+
+## Design
+
+UI is built only from ODS semantic tokens and components (`src/styles/ods/`, built from the ODS repo at commit `60bdeb5`), with the FamodFarmer theme in `src/styles/famodfarmer-theme.css`: leaf green `#1F6B3A` (dark mode `#6FD08C`). Light and dark mode, 44 px touch targets, visible focus, and every chart value printed so colour never carries meaning alone.
+
+## Roadmap
+
+1. **Farm log** (now): daily poultry logs and alerts, exporter supplier-farm pilot, 12-week pilot.
+2. **Voice adviser**: crop and livestock advice, photo hints, Yoruba, Hausa and Igbo voice.
+3. **Smart-farm OS**: drone images, flock counting, sensors.
+
+Each phase starts only when the one before it is paying for itself.

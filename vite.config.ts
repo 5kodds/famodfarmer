@@ -1,0 +1,40 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+
+export default defineConfig({
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        name: 'FamodFarmer',
+        short_name: 'FamodFarmer',
+        description: 'Farm records that talk back.',
+        lang: 'en-NG',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#f3f2ee',
+        theme_color: '#1f6b3a',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+        ]
+      },
+      workbox: {
+        // The whole app shell is cached, so the dashboard opens with no signal.
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Phones download a font subset only when a page needs it; don't pre-cache scripts we don't use.
+        globIgnores: ['**/*-{cyrillic,cyrillic-ext,greek,vietnamese}-*.woff2'],
+        navigateFallback: '/index.html'
+      }
+    })
+  ],
+  test: {
+    include: ['tests/**/*.test.ts']
+  }
+});
