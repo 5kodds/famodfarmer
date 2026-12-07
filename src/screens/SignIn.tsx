@@ -11,7 +11,7 @@ export function toE164(input: string): string | null {
   return null;
 }
 
-/** Sign in with a phone number and a one-time code (PRD F1). The code arrives on WhatsApp or SMS. */
+/** Sign in with a phone number and a one-time code (PRD F1). The code arrives on WhatsApp (auth-whatsapp-code hook). */
 export function SignIn() {
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [phone, setPhone] = useState('');
@@ -34,7 +34,7 @@ export function SignIn() {
     const { error } = await supabase!.auth.signInWithOtp({ phone: e164 });
     setBusy(false);
     if (error) {
-      setError("We couldn't send a code. Check the number and your signal, then try again.");
+      setError("We couldn't send a code. Check it's the number your farm added on FamodFarmer, and your signal, then try again.");
       return;
     }
     setStep('code');
@@ -69,7 +69,7 @@ export function SignIn() {
           <form onSubmit={sendCode} noValidate>
             <div className="ods-field">
               <label className="ods-field__label" htmlFor={fieldId}>Your phone number</label>
-              <p className="ods-field__hint" id="phone-hint">The number your farm added. We'll send you a code.</p>
+              <p className="ods-field__hint" id="phone-hint">The number your farm added. We'll send a code on WhatsApp.</p>
               <div className="ods-input">
                 <input ref={phoneRef} id={fieldId} type="tel" inputMode="tel" autoComplete="tel" value={phone}
                   onChange={(e) => setPhone(e.target.value)} placeholder="0801 234 5678"
@@ -86,7 +86,7 @@ export function SignIn() {
           <form onSubmit={verify} noValidate>
             <div className="ods-field">
               <label className="ods-field__label" htmlFor={fieldId}>Code</label>
-              <p className="ods-field__hint" id="code-hint">We sent a 6-digit code to {e164}.</p>
+              <p className="ods-field__hint" id="code-hint">We sent a 6-digit code to {e164} on WhatsApp.</p>
               <div className="ods-input">
                 <input ref={codeRef} id={fieldId} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}

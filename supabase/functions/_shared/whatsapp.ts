@@ -68,6 +68,36 @@ async function send(body: Record<string, unknown>): Promise<string | null> {
   return json?.messages?.[0]?.id ?? null;
 }
 
+/**
+ * Send a web app sign-in code. Inside the 24-hour window it's a plain message; outside it, Meta only allows an
+ * approved Authentication template (ff_login_code, "Copy code" button). The code itself is never logged.
+ * Returns false when WhatsApp refused the message.
+ */
+export async function sendLoginCode(db: SupabaseClient, phone: string, code: string, text: string): Promise<boolean> {
+  const { data } = await db.from('wa_contacts').select('last_inbound_at').eq('phone', phone).maybeSingle();
+  const inWindow = !!data && Date.now() - new Date(data.last_inbound_at).getTime() < WINDOW_MS - 5 * 60 * 1000;
+  const template = Deno.env.get('WHATSAPP_LOGIN_TEMPLATE') ?? 'ff_login_code';
+  const id = inWindow
+    ? await send({ to: phone, type: 'text', text: { body: text, preview_url: false } })
+    : await send({
+      to: phone,
+      type: 'template',
+      template: {
+        name: template,
+        language: { code: TEMPLATE_LANG },
+        components: [
+          { type: 'body', parameters: [{ type: 'text', text: code }] },
+          { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] }
+        ]
+      }
+    });
+  await db.from('wa_messages').insert({
+    direction: 'out', phone, kind: inWindow ? 'login_code' : `template:${template}`, body: 'Sign-in code (not stored)',
+    wa_message_id: id, payload: null
+  });
+  return id !== null;
+}
+
 export function whatsappChannel(db: SupabaseClient): Channel {
   const log = async (phone: string, kind: string, text: string, id: string | null, payload?: unknown) => {
     await db.from('wa_messages').insert({ direction: 'out', phone, kind, body: text, wa_message_id: id, payload: payload ?? null });

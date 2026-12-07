@@ -8,3 +8,7 @@ verify_jwt = false
 # pg_cron calls this with a shared secret (x-cron-secret) instead of a JWT.
 [functions.daily-jobs]
 verify_jwt = false
+
+# Supabase Auth's "Send SMS" hook calls this, signed with the hook secret (SEND_SMS_HOOK_SECRET), not a JWT.
+[functions.auth-whatsapp-code]
+verify_jwt = false

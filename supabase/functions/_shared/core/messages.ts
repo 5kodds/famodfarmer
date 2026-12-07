@@ -107,6 +107,15 @@ export function deletionReceived(lang: Lang): string {
     : "We've received your request. We'll delete your messages, voice notes and details within 30 days and confirm here when it's done.";
 }
 
+/** The web app sign-in code, sent on WhatsApp. Numbers first; never stored in our message log. */
+export function loginCode(code: string): string {
+  return `${code} is your FamodFarmer sign-in code. It expires in 10 minutes.\nDon't share it with anyone, not even someone from FamodFarmer.`;
+}
+
+export function notOnAFarm(): string {
+  return "This number isn't on a FamodFarmer farm yet. Ask your farm owner to add you.";
+}
+
 /** The owner's alert message: what happened, where, and what to do next. */
 export function ownerAlert(a: AlertDraft): string {
   return `⚠️ ${a.title}\n${a.body}`;
