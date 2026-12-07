@@ -1,6 +1,9 @@
 // Speech to text and reading the numbers. Both sit behind the Reader interface, so either can be swapped.
+// With GCP_SERVICE_ACCOUNT_JSON set, Gemini on Vertex AI does both jobs; otherwise OpenAI-compatible
+// speech to text plus Claude.
 import type { Reader } from './core/bot.ts';
 import { LOG_TOOL, normaliseParse, systemPrompt } from './core/parse.ts';
+import { geminiReader, hasGemini } from './gemini.ts';
 
 /**
  * Speech to text through any OpenAI-compatible /audio/transcriptions endpoint
@@ -45,4 +48,10 @@ async function parse(text: string, houseNames: string[], today: string) {
   return normaliseParse(call?.input);
 }
 
-export const aiReader: Reader = { transcribe, parse };
+const otherReader: Reader = { transcribe, parse };
+
+/** Picks the provider at call time, so changing secrets needs no redeploy. */
+export const aiReader: Reader = {
+  transcribe: (audio, mime) => (hasGemini() ? geminiReader : otherReader).transcribe(audio, mime),
+  parse: (text, houses, today) => (hasGemini() ? geminiReader : otherReader).parse(text, houses, today)
+};
