@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { addMonths, groupByDay, monthLabel, monthRange, sourceLabel, totals } from '../src/lib/history.ts';
+import type { LogRow } from '../src/lib/types.ts';
+
+const log = (houseId: string, date: string, o: Partial<LogRow> = {}): LogRow => ({
+  houseId, date, dead: null, feedBags: null, feedKg: null, waterLitres: null, eggs: null, notes: null,
+  source: 'whatsapp_voice', loggedBy: 'Yusuf', updatedAt: `${date}T21:45:00Z`, ...o
+});
+
+describe('log history', () => {
+  it('steps months across a year boundary', () => {
+    expect(addMonths('2026-12', 1)).toBe('2027-01');
+    expect(addMonths('2026-01', -1)).toBe('2025-12');
+    expect(addMonths('2026-03', -14)).toBe('2025-01');
+    expect(monthRange('2026-12')).toEqual({ from: '2026-12-01', to: '2027-01-01' });
+    expect(monthLabel('2026-12')).toBe('December 2026');
+  });
+
+  it('groups newest day first, pens in farm order', () => {
+    const days = groupByDay([log('p2', '2026-12-07'), log('p3', '2026-12-08'), log('p1', '2026-12-08')], ['p1', 'p2', 'p3']);
+    expect(days.map((d) => d.date)).toEqual(['2026-12-08', '2026-12-07']);
+    expect(days[0].logs.map((l) => l.houseId)).toEqual(['p1', 'p3']);
+  });
+
+  it('totals only what was reported: 0 counts, missing stays a dash', () => {
+    const t = totals([log('p1', '2026-12-08', { dead: 0, feedBags: 2 }), log('p2', '2026-12-08', { dead: 2, feedBags: 8 })]);
+    expect(t).toEqual({ logs: 2, dead: 2, feedBags: 10, eggs: null });
+    expect(totals([]).dead).toBeNull();
+  });
+
+  it('names where a log came from', () => {
+    expect(sourceLabel('whatsapp_voice')).toBe('Voice note');
+    expect(sourceLabel('app_form')).toBe('App');
+  });
+});

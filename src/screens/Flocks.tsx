@@ -1,17 +1,14 @@
-import { PageTitle } from '../components/Shell.tsx';
 import { birdsAlive, flockAgeDays, fmt, houseSeries, today } from '../lib/stats.ts';
 import type { Dashboard, FlockRow, HouseRow } from '../lib/types.ts';
 
-/** Each flock's trend over the last 14 days (PRD F7). */
-export function Flocks({ d }: { d: Dashboard }) {
+/** Each flock's trend over the last 14 days (PRD F7). Shown on the Records page's Flocks tab. */
+export function FlockList({ d }: { d: Dashboard }) {
   const flocks = d.houses
     .map((h) => ({ house: h, flock: d.flocks.find((f) => f.houseId === h.id) }))
     .filter((x): x is { house: HouseRow; flock: FlockRow } => !!x.flock);
-  const birds = d.flocks.reduce((s, f) => s + birdsAlive(f), 0);
 
   return (
     <>
-      <PageTitle lead="Your" strong="flocks" meta={`${flocks.length} active · ${fmt(birds)} birds`} />
       {flocks.length === 0 && (
         <div className="ods-empty-state">
           <h2 className="ods-empty-state__title">No active flocks</h2>

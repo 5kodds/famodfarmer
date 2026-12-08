@@ -13,7 +13,10 @@ const PATHS = {
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
-  chat: 'M7.9 20A9 9 0 1 0 4 16.1L2 22z'
+  chat: 'M7.9 20A9 9 0 1 0 4 16.1L2 22z',
+  records: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  left: 'M15 18l-6-6 6-6',
+  right: 'M9 18l6-6-6-6'
 } as const;
 
 export type IconName = keyof typeof PATHS;

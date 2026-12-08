@@ -8,7 +8,7 @@ import { leaveDemo, supabase } from '../lib/supabase.ts';
 const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Home', icon: 'home' },
   { to: '/log', label: 'Log', icon: 'log' },
-  { to: '/flocks', label: 'Flocks', icon: 'flock' },
+  { to: '/records', label: 'Records', icon: 'records' },
   { to: '/alerts', label: 'Alerts', icon: 'alert' },
   { to: '/farm', label: 'Farm', icon: 'farm' }
 ];

@@ -251,3 +251,56 @@ a.ff-chip { text-decoration: none; }
 .ff-demo-note {
   margin-block-end: var(--ods-space-4);
 }
+
+/* ---------- Records: log history ---------- */
+.ff-panel { display: flex; flex-direction: column; gap: var(--ods-layout-gap-sm); outline-offset: 4px; }
+.ff-history { display: flex; flex-direction: column; gap: var(--ods-layout-gap-sm); }
+.ff-history__controls { display: flex; flex-wrap: wrap; gap: var(--ods-space-2); align-items: center; }
+.ff-history__controls .ods-select { flex: 1 1 160px; }
+.ff-month { display: flex; align-items: center; gap: var(--ods-space-2); flex: 1 1 240px; }
+.ff-month .ods-input { flex: 1; }
+.ff-day { display: flex; flex-direction: column; gap: var(--ods-space-2); }
+.ff-day__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ods-space-2); }
+.ff-day__title {
+  margin: 0;
+  font-size: var(--ods-text-heading-sm-font-size);
+  font-weight: var(--ods-text-heading-sm-font-weight);
+  line-height: var(--ods-text-heading-sm-line-height);
+}
+.ff-logs { list-style: none; margin: 0; padding: 0; }
+.ff-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ods-space-1);
+  padding-block: var(--ods-space-3);
+  border-block-start: 1px solid var(--ods-color-border-divider);
+}
+.ff-log__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ods-space-2); }
+.ff-log__pen { font-weight: 600; }
+.ff-log__meta, .ff-log__notes {
+  margin: 0;
+  color: var(--ods-color-text-muted);
+  font-size: var(--ods-text-body-sm-font-size);
+}
+.ff-log__notes { color: var(--ods-color-text-primary); font-style: italic; }
+.ff-log__nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ods-space-2);
+  margin: var(--ods-space-1) 0 0;
+}
+.ff-log__nums:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ff-log__nums div {
+  padding: var(--ods-space-2) var(--ods-space-3);
+  border-radius: var(--ods-radius-tile);
+  background: var(--ods-color-bg-subtle);
+}
+.ff-log__nums dt { color: var(--ods-color-text-muted); font-size: var(--ods-text-label-sm-font-size); }
+.ff-log__nums dd {
+  margin: 0;
+  font-family: var(--ods-text-data-sm-font-family);
+  font-size: var(--ods-text-data-sm-font-size);
+  font-weight: var(--ods-text-data-sm-font-weight);
+  letter-spacing: var(--ods-text-data-sm-letter-spacing);
+  font-variant-numeric: tabular-nums;
+}

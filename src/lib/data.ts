@@ -33,6 +33,23 @@ export function clearCache() {
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
+/** The columns a log row needs, with who logged it. */
+export const LOG_COLUMNS = 'house_id, log_date, dead, feed_bags, feed_kg, water_litres, eggs, notes, source, updated_at, farm_members(name)';
+
+// deno-lint-ignore no-explicit-any
+export function toLogRow(x: any): LogRow {
+  return {
+    houseId: x.house_id, date: x.log_date, dead: num(x.dead), feedBags: num(x.feed_bags), feedKg: num(x.feed_kg),
+    waterLitres: num(x.water_litres), eggs: num(x.eggs), notes: x.notes, source: x.source,
+    loggedBy: x.farm_members?.name ?? null, updatedAt: x.updated_at
+  };
+}
+
+/** First day the dashboard loads logs for; older ones are fetched month by month on the Records page. */
+export function loadedSince(now = Date.now()): string {
+  return new Date(now - DAYS * 86400000).toISOString().slice(0, 10);
+}
+
 /** Null when the signed-in person isn't on any farm yet. */
 export async function loadDashboard(): Promise<Dashboard | null> {
   if (!supabase) throw new Error('No backend configured');
@@ -50,13 +67,13 @@ export async function loadDashboard(): Promise<Dashboard | null> {
   const farmId = mine[0].farm_id as string;
   const myRole = mine[0].role as Role;
 
-  const since = new Date(Date.now() - DAYS * 86400000).toISOString().slice(0, 10);
+  const since = loadedSince();
   const [farm, houses, flocks, logs, alerts, members, totals] = await Promise.all([
     supabase.from('farms').select('*').eq('id', farmId).single(),
     supabase.from('houses').select('id, name, sort').eq('farm_id', farmId).order('sort').order('name'),
     supabase.from('flocks').select('id, house_id, kind, breed, start_date, birds_start').eq('farm_id', farmId).eq('status', 'active'),
     supabase.from('daily_logs')
-      .select('house_id, log_date, dead, feed_bags, feed_kg, water_litres, eggs, notes, source, updated_at, farm_members(name)')
+      .select(LOG_COLUMNS)
       .eq('farm_id', farmId).gte('log_date', since).order('log_date', { ascending: false }),
     supabase.from('alerts').select('*').eq('farm_id', farmId).order('created_at', { ascending: false }).limit(100),
     supabase.from('farm_members').select('id, name, phone, role, lang, gets_reminders, gets_alerts, user_id').eq('farm_id', farmId).order('role').order('name'),
@@ -76,11 +93,7 @@ export async function loadDashboard(): Promise<Dashboard | null> {
       id: x.id, houseId: x.house_id, kind: x.kind, breed: x.breed, startDate: x.start_date, birdsStart: x.birds_start,
       deadTotal: deadTotal.get(x.id) ?? 0
     })),
-    logs: (logs.data ?? []).map((x: any): LogRow => ({
-      houseId: x.house_id, date: x.log_date, dead: num(x.dead), feedBags: num(x.feed_bags), feedKg: num(x.feed_kg),
-      waterLitres: num(x.water_litres), eggs: num(x.eggs), notes: x.notes, source: x.source,
-      loggedBy: x.farm_members?.name ?? null, updatedAt: x.updated_at
-    })),
+    logs: (logs.data ?? []).map(toLogRow),
     alerts: (alerts.data ?? []).map((x): AlertRow => ({
       id: x.id, houseId: x.house_id, kind: x.kind, severity: x.severity, title: x.title, body: x.body,
       date: x.log_date, status: x.status, handledNote: x.handled_note, createdAt: x.created_at

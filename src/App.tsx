@@ -12,7 +12,7 @@ import { DEMO, supabase } from './lib/supabase.ts';
 import type { Dashboard } from './lib/types.ts';
 import { Alerts } from './screens/Alerts.tsx';
 import { Farm } from './screens/Farm.tsx';
-import { Flocks } from './screens/Flocks.tsx';
+import { Records } from './screens/Records.tsx';
 import { Home } from './screens/Home.tsx';
 import { SignIn } from './screens/SignIn.tsx';
 
@@ -185,7 +185,8 @@ export function App() {
         <Routes>
           <Route path="/" element={<Home d={d} />} />
           <Route path="/log" element={<Log d={d} online={online} queued={queued} onQueue={logInApp} />} />
-          <Route path="/flocks" element={<Flocks d={d} />} />
+          <Route path="/records" element={<Records d={d} />} />
+          <Route path="/flocks" element={<Navigate to="/records?tab=flocks" replace />} />
           <Route path="/alerts" element={<Alerts d={d} onHandle={handle} />} />
           <Route path="/farm" element={<Farm d={d} online={online || d.demo} apply={apply} onSaved={refresh} onSignOut={signOut} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
