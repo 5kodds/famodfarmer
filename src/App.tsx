@@ -5,6 +5,9 @@ import { Shell } from './components/Shell.tsx';
 import { cachedDashboard, clearCache, loadDashboard, markAlertHandled } from './lib/data.ts';
 import { demoDashboard } from './lib/demo.ts';
 import { applyLocal, localId, send, type Change } from './lib/setup.ts';
+import { flushOutbox, queueLog, readOutbox, withQueued, type QueuedLog } from './lib/outbox.ts';
+import type { AppLogInput } from '../supabase/functions/_shared/core/applog.ts';
+import { Log } from './screens/Log.tsx';
 import { DEMO, supabase } from './lib/supabase.ts';
 import type { Dashboard } from './lib/types.ts';
 import { Alerts } from './screens/Alerts.tsx';
@@ -39,6 +42,18 @@ export function App() {
   const online = useOnline();
   const [session, setSession] = useState<Session | null | undefined>(DEMO ? null : undefined);
   const [state, setState] = useState<State>(() => (DEMO ? { kind: 'ready', d: demoDashboard() } : { kind: 'loading' }));
+  const [queued, setQueued] = useState<QueuedLog[]>(() => (DEMO ? [] : readOutbox()));
+
+  // Logs typed in the app wait on the phone; keep the list in step with storage.
+  useEffect(() => {
+    const sync = () => setQueued(readOutbox());
+    addEventListener('ff-outbox', sync);
+    addEventListener('storage', sync);
+    return () => {
+      removeEventListener('ff-outbox', sync);
+      removeEventListener('storage', sync);
+    };
+  }, []);
 
   useEffect(() => {
     if (DEMO || !supabase) return;
@@ -71,14 +86,22 @@ export function App() {
     refresh();
   }, [session, refresh]);
 
-  // Fetch again when the signal comes back or the app comes to the front.
+  // Send waiting logs, then fetch again, when the signal comes back or the app comes to the front.
+  const sync = useCallback(async () => {
+    try {
+      await flushOutbox();
+    } finally {
+      await refresh();
+    }
+  }, [refresh]);
+
   useEffect(() => {
     if (DEMO || !session) return;
-    const onVisible = () => document.visibilityState === 'visible' && refresh();
-    if (online) refresh();
+    const onVisible = () => document.visibilityState === 'visible' && sync();
+    if (online) sync();
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [online, session, refresh]);
+  }, [online, session, sync]);
 
   const handle = async (id: string, note: string) => {
     if (state.kind !== 'ready') return;
@@ -99,6 +122,25 @@ export function App() {
     }
     return send(c, state.d.farm.id);
   }, [state]);
+
+  // A log typed in the app: on the sample farm it goes straight in; otherwise it queues and sends when it can.
+  const logInApp = (l: AppLogInput) => {
+    if (state.kind !== 'ready') return;
+    if (state.d.demo) {
+      const d = state.d;
+      const row = {
+        houseId: l.houseId, date: l.date, dead: l.dead, feedBags: l.feedBags,
+        feedKg: l.feedBags === null ? null : l.feedBags * d.farm.feedBagKg, waterLitres: l.waterLitres, eggs: l.eggs,
+        notes: l.notes, source: 'app_form' as const, loggedBy: d.members.find((m) => m.isMe)?.name ?? null,
+        updatedAt: new Date().toISOString()
+      };
+      const logs = [row, ...d.logs.filter((x) => !(x.houseId === l.houseId && x.date === l.date))];
+      setState({ kind: 'ready', d: { ...d, logs } });
+      return;
+    }
+    queueLog(l);
+    if (online) sync();
+  };
 
   const signOut = async () => {
     clearCache();
@@ -135,12 +177,14 @@ export function App() {
     );
   }
 
-  const d = state.d;
+  const d = state.d.demo ? state.d : withQueued(state.d, queued, state.d.members.find((m) => m.isMe)?.name ?? null);
+  const waiting = queued.filter((q) => !q.error).length;
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-      <Shell d={d} online={online}>
+      <Shell d={d} online={online} waiting={waiting}>
         <Routes>
           <Route path="/" element={<Home d={d} />} />
+          <Route path="/log" element={<Log d={d} online={online} queued={queued} onQueue={logInApp} />} />
           <Route path="/flocks" element={<Flocks d={d} />} />
           <Route path="/alerts" element={<Alerts d={d} onHandle={handle} />} />
           <Route path="/farm" element={<Farm d={d} online={online || d.demo} apply={apply} onSaved={refresh} onSignOut={signOut} />} />

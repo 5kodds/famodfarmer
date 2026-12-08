@@ -1,21 +1,56 @@
 // Runs every hour (pg_cron, see README). For each farm, on the farm's own clock:
 //  - at the reminder time: remind farm hands to log, and warn owners about vaccinations due today or tomorrow (F6, F9)
 //  - two hours later: alert owners about houses with no log today (F6)
+//  - Monday at 08:00: the weekly summary for owners and managers (F10)
 /// <reference path="../_shared/edge-runtime.d.ts" />
 import { farmDate } from '../_shared/core/bot.ts';
 import { missedLogAlert, vaccinationDueAlert } from '../_shared/core/alerts.ts';
 import * as say from '../_shared/core/messages.ts';
+import { weeklySummary, type SummaryLog } from '../_shared/core/summary.ts';
 import type { AlertDraft } from '../_shared/core/types.ts';
 import { serviceClient } from '../_shared/supabase-store.ts';
 import { whatsappChannel } from '../_shared/whatsapp.ts';
 
 const MISSED_LOG_DELAY_HOURS = 2;
+const WEEKLY_SUMMARY_DAY = 'Mon';
+const WEEKLY_SUMMARY_HOUR = 8;
 
 const db = serviceClient();
 const channel = whatsappChannel(db);
 
 function localHour(now: Date, tz: string): number {
   return Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(now));
+}
+
+function localWeekday(now: Date, tz: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short' }).format(now);
+}
+
+/** Last week's summary to owners and managers who get alerts. Returns how many it went to. */
+async function sendWeeklySummary(farm: { id: string; feed_bag_kg: number }, today: string): Promise<number> {
+  const weekEnd = addDays(today, -1);
+  // Claim the week first: a second run for the same week stops here.
+  const { data: claimed, error } = await db.from('weekly_summaries')
+    .upsert({ farm_id: farm.id, week_end: weekEnd }, { onConflict: 'farm_id,week_end', ignoreDuplicates: true })
+    .select('farm_id');
+  if (error) throw new Error(`weekly summary claim: ${error.message}`);
+  if (!claimed?.length) return 0;
+
+  const [{ data: flocks }, { data: logs }, { data: owners }] = await Promise.all([
+    db.from('flocks').select('kind, house_id, houses!inner(name)').eq('farm_id', farm.id).eq('status', 'active'),
+    db.from('daily_logs').select('house_id, log_date, dead, feed_bags, feed_kg, eggs')
+      .eq('farm_id', farm.id).gte('log_date', addDays(weekEnd, -13)).lte('log_date', weekEnd),
+    db.from('farm_members').select('phone').eq('farm_id', farm.id).in('role', ['owner', 'manager']).eq('gets_alerts', true)
+  ]);
+  const houses = (flocks ?? []).map((f: any) => ({ id: f.house_id, name: f.houses.name, kind: f.kind }));
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  const rows: SummaryLog[] = (logs ?? []).map((l) => ({
+    houseId: l.house_id, date: l.log_date, dead: num(l.dead), feedBags: num(l.feed_bags), feedKg: num(l.feed_kg), eggs: num(l.eggs)
+  }));
+  const s = weeklySummary(houses, rows, weekEnd, Number(farm.feed_bag_kg));
+  for (const o of owners ?? []) await channel.notify(o.phone, s.text, { name: 'ff_weekly_summary', params: s.params });
+  await db.from('weekly_summaries').update({ sent_to: owners?.length ?? 0 }).eq('farm_id', farm.id).eq('week_end', weekEnd);
+  return owners?.length ?? 0;
 }
 
 function addDays(date: string, days: number): string {
@@ -40,11 +75,15 @@ async function alertOwners(farmId: string, logDate: string, drafts: AlertDraft[]
   return fresh.length;
 }
 
-async function runFarm(farm: { id: string; timezone: string; reminder_time: string }, now: Date) {
+async function runFarm(farm: { id: string; timezone: string; reminder_time: string; feed_bag_kg: number }, now: Date) {
   const hour = localHour(now, farm.timezone);
   const reminderHour = Number(farm.reminder_time.slice(0, 2));
   const today = farmDate(now, farm.timezone);
-  const result = { farm: farm.id, reminders: 0, alerts: 0 };
+  const result = { farm: farm.id, reminders: 0, alerts: 0, summaries: 0 };
+
+  if (hour === WEEKLY_SUMMARY_HOUR && localWeekday(now, farm.timezone) === WEEKLY_SUMMARY_DAY) {
+    result.summaries = await sendWeeklySummary(farm, today);
+  }
 
   if (hour === reminderHour) {
     const { data: hands } = await db.from('farm_members').select('name, phone, lang')
@@ -84,7 +123,7 @@ Deno.serve(async (req) => {
   if (ok !== true) return new Response('forbidden', { status: 403 });
 
   const now = new Date();
-  const { data: farms, error } = await db.from('farms').select('id, timezone, reminder_time');
+  const { data: farms, error } = await db.from('farms').select('id, timezone, reminder_time, feed_bag_kg');
   if (error) return new Response(error.message, { status: 500 });
 
   const results = [];

@@ -240,3 +240,9 @@ body {
 }
 .ff-footer-start { margin-inline-end: auto; }
 .ff-rows .ff-row .ods-button[data-size='sm'] { flex: none; }
+
+/* Logging in the app (F3) */
+.ff-fields-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ods-space-3); }
+.ff-inline-radios { flex-direction: row; flex-wrap: wrap; gap: var(--ods-space-5); }
+.ff-row__error { color: var(--ods-color-status-danger-fg); }
+a.ff-chip { text-decoration: none; }

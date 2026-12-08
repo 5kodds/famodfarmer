@@ -28,7 +28,7 @@ export interface Flock {
   birdsStart: number;
 }
 
-export type Source = 'whatsapp_voice' | 'whatsapp_text';
+export type Source = 'whatsapp_voice' | 'whatsapp_text' | 'app_form';
 
 export interface Pending {
   id: string;
@@ -226,38 +226,51 @@ async function readAndAsk(
 
 /** The farm hand said yes: save each house's log, run the alert rules, tell the owner. */
 async function confirm(p: Pending, member: Member, farm: Farm, deps: Deps): Promise<void> {
-  const { store, channel } = deps;
-  const newAlerts: AlertDraft[] = [];
+  const newAlerts = await saveLogs(p.entries, p.logDate, p.source, p.transcript, member, farm, deps);
+  await deps.store.setPendingStatus(p.id, 'confirmed');
+  await deps.channel.reply(member.phone, say.saved(p.lang, newAlerts));
+  await tellOwners(newAlerts, member, farm, deps);
+}
 
-  for (const entry of p.entries) {
+/**
+ * Saves confirmed logs (from WhatsApp or typed in the app) and runs the alert rules on each.
+ * Returns the alerts that are new today. The person logging has already confirmed the numbers.
+ */
+export async function saveLogs(
+  entries: MatchedEntry[], logDate: string, source: Source, transcript: string | null,
+  member: Member, farm: Farm, deps: Pick<Deps, 'store'>
+): Promise<AlertDraft[]> {
+  const { store } = deps;
+  const newAlerts: AlertDraft[] = [];
+  for (const entry of entries) {
     const flock = await store.activeFlock(entry.houseId);
     const kg = feedKg(entry.feedKg, entry.feedBags, farm.feedBagKg);
     await store.saveLog({
-      farmId: farm.id, houseId: entry.houseId, flockId: flock?.id ?? null, logDate: p.logDate, entry,
-      feedKg: kg, source: p.source, memberId: member.id, transcript: p.transcript
+      farmId: farm.id, houseId: entry.houseId, flockId: flock?.id ?? null, logDate, entry,
+      feedKg: kg, source, memberId: member.id, transcript
     });
     if (!flock) continue;
-    const history = await store.history(entry.houseId, p.logDate, 7);
-    const deadBefore = await store.deadSinceStart(flock.id); // includes today's saved log
+    const history = await store.history(entry.houseId, logDate, 7);
+    const deadBefore = await store.deadSinceStart(flock.id); // includes this saved log
     const birdsAlive = Math.max(flock.birdsStart - deadBefore + (entry.dead ?? 0), 0);
     const drafts = evaluateHouseDay({
       houseId: entry.houseId, houseName: entry.houseName, flockKind: flock.kind, birdsAlive,
-      today: { date: p.logDate, dead: entry.dead, feedKg: kg, eggs: entry.eggs },
+      today: { date: logDate, dead: entry.dead, feedKg: kg, eggs: entry.eggs },
       history
     });
-    newAlerts.push(...(await store.saveAlerts(farm.id, p.logDate, drafts)));
+    newAlerts.push(...(await store.saveAlerts(farm.id, logDate, drafts)));
   }
+  return newAlerts;
+}
 
-  await store.setPendingStatus(p.id, 'confirmed');
-  await channel.reply(member.phone, say.saved(p.lang, newAlerts));
-
-  if (newAlerts.length) {
-    const recipients = await store.alertRecipients(farm.id);
-    for (const r of recipients) {
-      if (r.phone === member.phone) continue;
-      for (const a of newAlerts) {
-        await channel.notify(r.phone, say.ownerAlert(a), { name: 'ff_alert', params: [a.title, a.body] });
-      }
+/** Sends new alerts to the farm's owners and managers, except the person who logged. */
+export async function tellOwners(alerts: AlertDraft[], member: Member, farm: Farm, deps: Pick<Deps, 'store' | 'channel'>): Promise<void> {
+  if (!alerts.length) return;
+  const recipients = await deps.store.alertRecipients(farm.id);
+  for (const r of recipients) {
+    if (r.phone === member.phone) continue;
+    for (const a of alerts) {
+      await deps.channel.notify(r.phone, say.ownerAlert(a), { name: 'ff_alert', params: [a.title, a.body] });
     }
   }
 }

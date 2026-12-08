@@ -588,7 +588,7 @@ function MemberSheet({ d, online, apply, onClose, onSaved, member }: SheetProps 
           <div className="ods-switch-row">
             <div className="ods-switch-row__text">
               <label className="ods-switch-row__label" htmlFor="m-alerts">Alerts on WhatsApp</label>
-              <p className="ods-switch-row__description">When deaths jump, feed or eggs drop, or a log is missed.</p>
+              <p className="ods-switch-row__description">When deaths jump, feed or eggs drop, or a log is missed. Also the Monday summary.</p>
             </div>
             <input className="ods-switch" type="checkbox" role="switch" id="m-alerts" checked={alerts} onChange={(e) => setAlerts(e.target.checked)} />
           </div>

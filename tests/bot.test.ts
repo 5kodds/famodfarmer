@@ -1,6 +1,7 @@
 // The whole WhatsApp conversation, run against an in-memory farm. No network, no keys.
 import { describe, expect, it, beforeEach } from 'vitest';
 import { handleInbound, type Deps, type Member, type Pending, type Store } from '../supabase/functions/_shared/core/bot.ts';
+import { appLogProblems, processAppLogs, type AppLogInput } from '../supabase/functions/_shared/core/applog.ts';
 import type { AlertDraft, DayLog, MatchedEntry, ParseResult } from '../supabase/functions/_shared/core/types.ts';
 
 const HAND = '2348011111111';
@@ -188,5 +189,70 @@ describe('WhatsApp conversation', () => {
     deps.reader.transcribe = async () => '';
     await handleInbound({ phone: HAND, kind: 'audio', mediaId: 'a4', messageId: 'wamid.2' }, deps);
     expect(farm.transcripts['wamid.2']).toBe('(nothing heard)');
+  });
+});
+
+describe('logs typed in the app (sent when the phone has signal)', () => {
+  const NOW = new Date('2026-12-07T19:00:00Z'); // 20:00 in Lagos
+  const log = (over: Partial<AppLogInput> = {}): AppLogInput => ({
+    clientId: 'c1', houseId: 'h2', date: '2026-12-07', dead: 5, feedBags: 4, eggs: null, waterLitres: null, notes: null, ...over
+  });
+
+  function setup(memberId: string | null) {
+    const farm = makeFarm();
+    const sent: { to: string; text: string; template?: string }[] = [];
+    const deps = {
+      store: farm.store,
+      channel: {
+        reply: async (to: string, text: string) => { sent.push({ to, text }); },
+        notify: async (to: string, text: string, t: { name: string }) => { sent.push({ to, text, template: t.name }); },
+        download: async () => ({ bytes: new Uint8Array(), mime: 'audio/ogg' })
+      }
+    };
+    const lookups = {
+      house: async (id: string) => (['h1', 'h2'].includes(id) ? { farmId: 'f1', name: id === 'h1' ? 'House 1' : 'House 2' } : null),
+      member: async () => farm.members.find((m) => m.id === memberId) ?? null
+    };
+    return { farm, sent, deps, lookups };
+  }
+
+  it('saves the log, runs the same alert rules, and tells the owner, without messaging the logger', async () => {
+    const { farm, sent, deps, lookups } = setup('m-hand');
+    const r = await processAppLogs([log()], lookups, deps, NOW);
+    expect(r).toEqual({ saved: ['c1'], failed: [] });
+    expect(farm.logs[0]).toMatchObject({ houseId: 'h2', logDate: '2026-12-07', feedKg: 100, entry: expect.objectContaining({ dead: 5 }) });
+    expect(farm.alerts.map((a) => a.kind)).toEqual(['mortality_high']);
+    expect(sent).toEqual([expect.objectContaining({ to: OWNER, template: 'ff_alert' })]);
+  });
+
+  it('sending the same queued log twice keeps one log and one alert', async () => {
+    const { farm, sent, deps, lookups } = setup('m-hand');
+    await processAppLogs([log()], lookups, deps, NOW);
+    await processAppLogs([log()], lookups, deps, NOW);
+    expect(farm.logs).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('refuses people who are not on the farm, unknown houses, and days in the future', async () => {
+    const { farm, deps, lookups } = setup(null);
+    expect((await processAppLogs([log()], lookups, deps, NOW)).failed).toEqual([{ clientId: 'c1', reason: 'not_allowed' }]);
+    const ok = setup('m-hand');
+    const r = await processAppLogs([log({ clientId: 'c2', houseId: 'h9' }), log({ clientId: 'c3', date: '2026-12-08' })], ok.lookups, ok.deps, NOW);
+    expect(r.saved).toEqual([]);
+    expect(r.failed).toEqual([
+      { clientId: 'c2', reason: 'not_found' },
+      { clientId: 'c3', reason: 'invalid', detail: "You can't log a day that hasn't happened yet." }
+    ]);
+    expect(farm.logs).toHaveLength(0);
+  });
+
+  it('checks the numbers the same way on the phone and the server', () => {
+    expect(appLogProblems(log(), '2026-12-07')).toEqual({});
+    expect(appLogProblems(log({ dead: null, feedBags: null }), '2026-12-07')).toEqual({ empty: 'Enter at least one number.' });
+    expect(appLogProblems(log({ dead: 2.5, eggs: -1 }), '2026-12-07')).toEqual({
+      dead: 'Enter the number of dead birds as a whole number.', eggs: 'Enter the eggs as a whole number.'
+    });
+    expect(appLogProblems(log({ date: '2026-10-01' }), '2026-12-07').date).toBe('Logs can go back 30 days at most.');
+    expect(appLogProblems(log({ feedBags: 4.5 }), '2026-12-07')).toEqual({});
   });
 });

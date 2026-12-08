@@ -38,6 +38,8 @@ export interface LogRow {
   source: 'whatsapp_voice' | 'whatsapp_text' | 'app_form';
   loggedBy: string | null;
   updatedAt: string;
+  /** Typed in the app and still waiting for signal to send. */
+  pending?: boolean;
 }
 
 export interface AlertRow {

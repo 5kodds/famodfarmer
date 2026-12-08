@@ -19,5 +19,5 @@ Public repo, built in public. Never commit secrets, pilot farm names, phone numb
 ## Commands
 ```bash
 npm test && npm run build
-cd supabase/functions && deno check whatsapp-webhook/index.ts daily-jobs/index.ts auth-whatsapp-code/index.ts
+cd supabase/functions && deno check whatsapp-webhook/index.ts daily-jobs/index.ts auth-whatsapp-code/index.ts app-log/index.ts
 ```

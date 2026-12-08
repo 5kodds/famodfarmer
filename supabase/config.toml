@@ -12,3 +12,7 @@ verify_jwt = false
 # Supabase Auth's "Send SMS" hook calls this, signed with the hook secret (SEND_SMS_HOOK_SECRET), not a JWT.
 [functions.auth-whatsapp-code]
 verify_jwt = false
+
+# The app sends logs typed with no signal; the function checks the person's session token itself.
+[functions.app-log]
+verify_jwt = false
