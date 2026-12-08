@@ -80,6 +80,17 @@ describe('messages', () => {
     expect(saved('pcm', [alert])).toBe('Saved ✅ Death for House 2 pass normal. I don tell Oga.');
     expect(saved('en', [alert])).toBe("Saved ✅ Mortality is up in House 2. I've told the owner.");
   });
+
+  it("doesn't claim the owner was told when nobody else gets the alert", () => {
+    const alert = { kind: 'feed_drop' as const, severity: 'warning' as const, houseId: 'h2', houseName: 'Pen 2', title: 'Feed eaten is down in Pen 2', body: '' };
+    expect(saved('en', [alert], false)).toBe("Saved ✅ Feed eaten is down in Pen 2. It's on the Alerts page.");
+    expect(saved('pcm', [alert], false)).toBe('Saved ✅ Feed for Pen 2 don drop. E dey for Alerts page.');
+  });
+
+  it('reads a note back without a doubled full stop', () => {
+    expect(readBack([{ ...entry, eggs: null, notes: 'Vaccine given today.' }], 'en'))
+      .toBe('House 2: 5 dead, 4 bags feed (Vaccine given today).\nCorrect? Reply 1 Yes, 2 Fix.');
+  });
 });
 
 const day = (date: string, dead: number | null, feed: number | null = 100, eggs: number | null = null): DayLog => ({ date, dead, feedKg: feed, eggs });

@@ -125,6 +125,17 @@ export function supabaseStore(db: SupabaseClient): Store {
       return alerts.filter((a) => created.has(`${a.houseId}:${a.kind}`));
     },
 
+    async clearAlerts(houseId, logDate, keepKinds) {
+      const logKinds = ['mortality_high', 'feed_drop', 'eggs_drop'].filter((k) => !keepKinds.includes(k));
+      if (!logKinds.length) return;
+      check(
+        await db.from('alerts')
+          .update({ status: 'handled', handled_note: 'Cleared: the log was corrected.', handled_at: new Date().toISOString() })
+          .eq('house_id', houseId).eq('log_date', logDate).eq('status', 'open').in('kind', logKinds),
+        'clear alerts'
+      );
+    },
+
     async alertRecipients(farmId) {
       const rows = check(
         await db.from('farm_members').select('phone, lang').eq('farm_id', farmId).in('role', ['owner', 'manager']).eq('gets_alerts', true),

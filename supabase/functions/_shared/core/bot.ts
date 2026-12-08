@@ -63,6 +63,8 @@ export interface Store {
   deadSinceStart(flockId: string): Promise<number>;
   /** Stores alerts and returns only those that are new (one per house, kind and day). */
   saveAlerts(farmId: string, logDate: string, alerts: AlertDraft[]): Promise<AlertDraft[]>;
+  /** Closes open log alerts for this pen and day that a corrected log no longer sets off. */
+  clearAlerts(houseId: string, logDate: string, keepKinds: string[]): Promise<void>;
   alertRecipients(farmId: string): Promise<{ phone: string; lang: Lang }[]>;
   savePhoto(farmId: string, logDate: string, bytes: Uint8Array, mime: string): Promise<string>;
   /** Records a request to delete this number's data, for a person to carry out (privacy policy: within 30 days). */
@@ -228,7 +230,8 @@ async function readAndAsk(
 async function confirm(p: Pending, member: Member, farm: Farm, deps: Deps): Promise<void> {
   const newAlerts = await saveLogs(p.entries, p.logDate, p.source, p.transcript, member, farm, deps);
   await deps.store.setPendingStatus(p.id, 'confirmed');
-  await deps.channel.reply(member.phone, say.saved(p.lang, newAlerts));
+  const others = newAlerts.length ? (await deps.store.alertRecipients(farm.id)).filter((r) => r.phone !== member.phone) : [];
+  await deps.channel.reply(member.phone, say.saved(p.lang, newAlerts, others.length > 0));
   await tellOwners(newAlerts, member, farm, deps);
 }
 
@@ -258,6 +261,7 @@ export async function saveLogs(
       today: { date: logDate, dead: entry.dead, feedKg: kg, eggs: entry.eggs },
       history
     });
+    await store.clearAlerts(entry.houseId, logDate, drafts.map((d) => d.kind));
     newAlerts.push(...(await store.saveAlerts(farm.id, logDate, drafts)));
   }
   return newAlerts;

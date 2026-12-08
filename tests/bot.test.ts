@@ -47,6 +47,11 @@ function makeFarm() {
     },
     history: async (houseId) => (houseId === 'h2' ? history : []),
     deadSinceStart: async (flockId) => logs.filter((l) => `flock-${l.houseId}` === flockId).reduce((s, l) => s + (l.entry.dead ?? 0), 5),
+    clearAlerts: async (houseId, _d, keep) => {
+      for (let i = alerts.length - 1; i >= 0; i--) {
+        if (alerts[i].houseId === houseId && !keep.includes(alerts[i].kind)) alerts.splice(i, 1);
+      }
+    },
     saveAlerts: async (_f, _d, drafts) => {
       const fresh = drafts.filter((d) => !alerts.some((a) => a.houseId === d.houseId && a.kind === d.kind));
       alerts.push(...fresh);
@@ -122,6 +127,23 @@ describe('WhatsApp conversation', () => {
     expect(last()).toMatchObject({ to: OWNER, template: 'ff_alert' });
     expect(last().text).toContain('Mortality is up in House 2');
     expect(farm.members[0].lang).toBe('pcm'); // the bot now answers this farm hand in Pidgin
+  });
+
+  it("tells the owner who logs it themselves that the alert is on the Alerts page", async () => {
+    await handleInbound({ phone: OWNER, kind: 'text', text: 'House 2, 9 dead, 4 bags feed' }, deps);
+    await handleInbound({ phone: OWNER, kind: 'text', text: '1' }, deps);
+    expect(last()).toEqual({ to: OWNER, text: "Saved ✅ Mortality is up in House 2. It's on the Alerts page." });
+    expect(sent.some((s) => s.template)).toBe(false);
+  });
+
+  it('closes an alert when a corrected log for the same day no longer sets it off', async () => {
+    await handleInbound({ phone: HAND, kind: 'text', text: 'House 2, 9 dead, 4 bags feed' }, deps);
+    await handleInbound({ phone: HAND, kind: 'text', text: '1' }, deps);
+    expect(farm.alerts.map((a) => a.kind)).toEqual(['mortality_high']);
+    await handleInbound({ phone: HAND, kind: 'text', text: 'House 2, 1 dead, 4 bags feed' }, deps);
+    await handleInbound({ phone: HAND, kind: 'text', text: '1' }, deps);
+    expect(farm.alerts).toEqual([]);
+    expect(last().text).toBe('Saved ✅ Thank you.');
   });
 
   it('lets the farm hand fix a wrong number before saving', async () => {

@@ -26,7 +26,7 @@ export const LOG_TOOL = {
           required: ['house', 'dead', 'feed_bags', 'feed_kg', 'water_litres', 'eggs', 'notes']
         }
       },
-      language: { type: 'string', enum: ['en', 'pcm'], description: 'pcm if the farm hand spoke or wrote Nigerian Pidgin, otherwise en.' },
+      language: { type: 'string', enum: ['en', 'pcm'], description: 'pcm if the report is mostly in Nigerian Pidgin, otherwise en.' },
       unclear: {
         type: 'array',
         items: { type: 'string' },
@@ -49,6 +49,7 @@ export function systemPrompt(houseNames: string[], today: string): string {
     '- If one number could belong to two fields and you cannot tell which, leave both null and add it to unclear.',
     '- Keep each pen separate. Farm hands may say "pen" or "house" for the same thing. If no pen is named, use null for house.',
     '- Notes are short and plain. Never add advice, a diagnosis or a medicine dose.',
+    '- language is pcm only when the report is mostly in Nigerian Pidgin. English with a Pidgin word or two ("Oga", "na") is en.',
     'Always answer by calling record_farm_log.'
   ].join('\n');
 }

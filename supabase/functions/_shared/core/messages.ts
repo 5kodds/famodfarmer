@@ -20,7 +20,7 @@ export function describeFields(f: LogFields, lang: Lang): string {
 /** The read-back the farm hand confirms with 1 or fixes with 2. */
 export function readBack(entries: MatchedEntry[], lang: Lang, unclear: string[] = []): string {
   const lines = entries.map((e) => {
-    const note = e.notes ? ` (${e.notes})` : '';
+    const note = e.notes ? ` (${e.notes.trim().replace(/[.!\s]+$/, '')})` : '';
     return `${e.houseName}: ${describeFields(e, lang)}${note}.`;
   });
   if (unclear.length) {
@@ -30,7 +30,8 @@ export function readBack(entries: MatchedEntry[], lang: Lang, unclear: string[] 
   return lines.join('\n');
 }
 
-export function saved(lang: Lang, alerts: AlertDraft[]): string {
+/** `ownersTold` is false when nobody else gets the alert, e.g. the owner logged it themselves. */
+export function saved(lang: Lang, alerts: AlertDraft[], ownersTold = true): string {
   if (alerts.length === 0) return lang === 'pcm' ? 'Saved ✅ Thank you.' : 'Saved ✅ Thank you.';
   const worst = alerts[0];
   if (lang === 'pcm') {
@@ -39,9 +40,9 @@ export function saved(lang: Lang, alerts: AlertDraft[]): string {
       feed_drop: `Feed for ${worst.houseName} don drop.`,
       eggs_drop: `Egg for ${worst.houseName} don drop.`
     };
-    return `Saved ✅ ${pcm[worst.kind] ?? `${worst.title}.`} I don tell Oga.`;
+    return `Saved ✅ ${pcm[worst.kind] ?? `${worst.title}.`} ${ownersTold ? 'I don tell Oga.' : 'E dey for Alerts page.'}`;
   }
-  return `Saved ✅ ${worst.title}. I've told the owner.`;
+  return `Saved ✅ ${worst.title}. ${ownersTold ? "I've told the owner." : "It's on the Alerts page."}`;
 }
 
 export function askFix(lang: Lang): string {
