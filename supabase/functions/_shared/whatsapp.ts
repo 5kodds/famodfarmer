@@ -59,7 +59,7 @@ function inboundOf(m: WaMessage): Inbound {
   return { phone, kind: 'other' };
 }
 
-async function send(body: Record<string, unknown>): Promise<string | null> {
+async function post(body: Record<string, unknown>): Promise<{ id: string | null; code: number | null }> {
   const res = await fetch(`${API}/${phoneNumberId()}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
@@ -68,9 +68,27 @@ async function send(body: Record<string, unknown>): Promise<string | null> {
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     console.error('WhatsApp send failed', res.status, JSON.stringify(json));
-    return null;
+    return { id: null, code: json?.error?.code ?? null };
   }
-  return json?.messages?.[0]?.id ?? null;
+  return { id: json?.messages?.[0]?.id ?? null, code: null };
+}
+
+async function send(body: Record<string, unknown>): Promise<string | null> {
+  return (await post(body)).id;
+}
+
+/** Error 132001: no approved template with this name in this language. */
+const TEMPLATE_MISSING = 132001;
+
+/**
+ * Sends a template. WhatsApp Manager offers both "English" (en) and "English (US)" (en_US), and a template made
+ * in one doesn't exist in the other, so on "template doesn't exist" the other English code is tried once.
+ */
+async function sendTemplate(to: string, template: Record<string, unknown>): Promise<string | null> {
+  const first = await post({ to, type: 'template', template: { ...template, language: { code: TEMPLATE_LANG } } });
+  if (first.id || first.code !== TEMPLATE_MISSING || !TEMPLATE_LANG.startsWith('en')) return first.id;
+  const other = TEMPLATE_LANG === 'en' ? 'en_US' : 'en';
+  return (await post({ to, type: 'template', template: { ...template, language: { code: other } } })).id;
 }
 
 /**
@@ -84,17 +102,12 @@ export async function sendLoginCode(db: SupabaseClient, phone: string, code: str
   const template = Deno.env.get('WHATSAPP_LOGIN_TEMPLATE') ?? 'ff_login_code';
   const id = inWindow
     ? await send({ to: phone, type: 'text', text: { body: text, preview_url: false } })
-    : await send({
-      to: phone,
-      type: 'template',
-      template: {
-        name: template,
-        language: { code: TEMPLATE_LANG },
-        components: [
-          { type: 'body', parameters: [{ type: 'text', text: code }] },
-          { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] }
-        ]
-      }
+    : await sendTemplate(phone, {
+      name: template,
+      components: [
+        { type: 'body', parameters: [{ type: 'text', text: code }] },
+        { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] }
+      ]
     });
   await db.from('wa_messages').insert({
     direction: 'out', phone, kind: inWindow ? 'login_code' : `template:${template}`, body: 'Sign-in code (not stored)',
@@ -125,14 +138,9 @@ export function whatsappChannel(db: SupabaseClient): Channel {
         await log(phone, 'text', text, id);
         return;
       }
-      const id = await send({
-        to: phone,
-        type: 'template',
-        template: {
-          name: template.name,
-          language: { code: TEMPLATE_LANG },
-          components: [{ type: 'body', parameters: template.params.map((t) => ({ type: 'text', text: t.slice(0, 1000) })) }]
-        }
+      const id = await sendTemplate(phone, {
+        name: template.name,
+        components: [{ type: 'body', parameters: template.params.map((t) => ({ type: 'text', text: t.slice(0, 1000) })) }]
       });
       await log(phone, `template:${template.name}`, text, id, template);
     },
