@@ -32,9 +32,16 @@ async function transcribe(audio: Uint8Array, mime: string): Promise<string> {
 async function parse(text: string, houseNames: string[], today: string) {
   const key = Deno.env.get('ANTHROPIC_API_KEY');
   if (!key) throw new Error('ANTHROPIC_API_KEY is not set');
+  const workspace = Deno.env.get('ANTHROPIC_WORKSPACE_ID')?.trim();
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
-    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    headers: {
+      'x-api-key': key,
+      'anthropic-version': '2023-06-01',
+      'content-type': 'application/json',
+      // Needed only for an organisation key that isn't tied to one workspace.
+      ...(workspace ? { 'anthropic-workspace-id': workspace } : {})
+    },
     body: JSON.stringify({
       model: Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-haiku-5-5',
       max_tokens: 1024,

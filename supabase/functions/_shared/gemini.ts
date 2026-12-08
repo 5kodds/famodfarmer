@@ -93,13 +93,22 @@ async function endpoint(): Promise<{ url: string; headers: Record<string, string
   };
 }
 
+/** Google answers 503 ("high demand") or 429 now and then; these usually clear within seconds. */
+const RETRY_DELAYS_MS = [1500, 4000];
+
 async function generate(body: Record<string, unknown>): Promise<string> {
   const { url, headers } = await endpoint();
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
+  let res: Response;
+  for (let attempt = 0; ; attempt++) {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (res.ok || ![429, 500, 503].includes(res.status) || attempt >= RETRY_DELAYS_MS.length) break;
+    await res.body?.cancel();
+    await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+  }
   if (!res.ok) throw new Error(`Gemini failed: ${res.status} ${await res.text()}`);
   const json = await res.json();
   const parts = json?.candidates?.[0]?.content?.parts ?? [];
