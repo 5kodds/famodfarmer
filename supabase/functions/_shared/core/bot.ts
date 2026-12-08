@@ -63,7 +63,7 @@ export interface Store {
   deadSinceStart(flockId: string): Promise<number>;
   /** Stores alerts and returns only those that are new (one per house, kind and day). */
   saveAlerts(farmId: string, logDate: string, alerts: AlertDraft[]): Promise<AlertDraft[]>;
-  /** Closes open log alerts for this pen and day that a corrected log no longer sets off. */
+  /** Closes the day's "no log" alert for this pen, and log alerts that a corrected log no longer sets off. */
   clearAlerts(houseId: string, logDate: string, keepKinds: string[]): Promise<void>;
   alertRecipients(farmId: string): Promise<{ phone: string; lang: Lang }[]>;
   savePhoto(farmId: string, logDate: string, bytes: Uint8Array, mime: string): Promise<string>;
@@ -199,9 +199,18 @@ async function readAndAsk(
     return;
   }
 
+  // After "2 Fix", a correction like "not beds, two chickens died" often names no pen and only the number that
+  // was wrong. With one pen in the rejected read-back, keep that pen and the numbers not said again.
+  const previous = await store.openPending(member.id);
+  const correcting = previous?.status === 'fixing' && previous.entries.length === 1 && parsed.entries.length === 1
+    ? previous.entries[0]
+    : null;
+
   const matched: MatchedEntry[] = [];
   for (const e of parsed.entries) {
-    const house = matchHouse(e.houseLabel, houses);
+    const house = !e.houseLabel && correcting
+      ? houses.find((h) => h.id === correcting.houseId) ?? null
+      : matchHouse(e.houseLabel, houses);
     if (!house) {
       await channel.reply(member.phone, say.askHouse(lang, houses.map((h) => h.name), e.houseLabel));
       return;
@@ -212,12 +221,14 @@ async function readAndAsk(
     const existing = matched.find((m) => m.houseId === house.id);
     if (existing) {
       for (const [k, v] of Object.entries(fields)) if (v !== null) (existing as unknown as Record<string, unknown>)[k] = v;
+    } else if (correcting && correcting.houseId === house.id) {
+      const changed = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null));
+      matched.push({ ...correcting, ...changed, houseId: house.id, houseName: house.name });
     } else {
       matched.push({ houseId: house.id, houseName: house.name, ...fields });
     }
   }
 
-  const previous = await store.openPending(member.id);
   if (previous) await store.setPendingStatus(previous.id, 'discarded');
   await store.createPending({
     farmId: farm.id, memberId: member.id, source, rawText: source === 'whatsapp_text' ? text : null, transcript,

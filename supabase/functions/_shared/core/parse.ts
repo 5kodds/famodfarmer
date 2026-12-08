@@ -21,7 +21,7 @@ export const LOG_TOOL = {
             feed_kg: { type: ['number', 'null'], description: 'Feed used today in kilograms, if given in kg.' },
             water_litres: { type: ['number', 'null'], description: 'Water used today in litres.' },
             eggs: { type: ['number', 'null'], description: 'Eggs collected today, as single eggs. Convert crates at 30 eggs per crate.' },
-            notes: { type: ['string', 'null'], description: 'Anything else worth keeping (sick birds, vaccination given, problems), in plain short English. null if nothing.' }
+            notes: { type: ['string', 'null'], description: 'What the farm hand reported that is not a number (sick birds, vaccination given, problems), in plain short English. Never remarks about the transcript. null if nothing.' }
           },
           required: ['house', 'dead', 'feed_bags', 'feed_kg', 'water_litres', 'eggs', 'notes']
         }
@@ -48,7 +48,9 @@ export function systemPrompt(houseNames: string[], today: string): string {
     '- Spoken numbers can be in words ("five", "three hundred and ten", "two crates and ten") or in Yoruba/Hausa/Igbo; convert them to digits.',
     '- If one number could belong to two fields and you cannot tell which, leave both null and add it to unclear.',
     '- Keep each pen separate. Farm hands may say "pen" or "house" for the same thing. If no pen is named, use null for house.',
-    '- Notes are short and plain. Never add advice, a diagnosis or a medicine dose.',
+    '- Write the pen as the farm hand said it ("pen one", "Eruwa"). Never swap it for a different pen on the list because the said one is missing.',
+    '- Speech-to-text often writes "birds" as "beds" or "bed": "two beds die", "two dead beds" and "two beds added" mean 2 birds dead.',
+    '- Notes are only what the farm hand reported that is not a number (sick birds, vaccine given, a problem), short and plain. Never your own remarks about the transcript, words or names: put doubts in unclear. Never add advice, a diagnosis or a medicine dose.',
     '- language is pcm only when the report is mostly in Nigerian Pidgin. English with a Pidgin word or two ("Oga", "na") is en.',
     'Always answer by calling record_farm_log.'
   ].join('\n');

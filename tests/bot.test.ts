@@ -159,6 +159,21 @@ describe('WhatsApp conversation', () => {
     expect(last().text).toBe('Saved ✅ Thank you.');
   });
 
+  it('keeps the pen and the other numbers when a fix only says what was wrong', async () => {
+    await handleInbound({ phone: HAND, kind: 'text', text: 'House 1, 2 dead, 3 bags feed, 300 eggs' }, deps);
+    await handleInbound({ phone: HAND, kind: 'text', text: '2' }, deps);
+    await handleInbound({ phone: HAND, kind: 'text', text: 'sorry, 5 dead' }, deps);
+    expect(last().text).toBe('House 1: 5 dead, 3 bags feed, 300 eggs.\nCorrect? Reply 1 Yes, 2 Fix.');
+    await handleInbound({ phone: HAND, kind: 'text', text: '1' }, deps);
+    expect(farm.logs[0].entry).toMatchObject({ dead: 5, feedBags: 3, eggs: 300 });
+  });
+
+  it('still asks for the pen when a new report names none', async () => {
+    await handleInbound({ phone: HAND, kind: 'text', text: '5 dead' }, deps);
+    expect(last().text).toContain('Which pen is this for?');
+    expect(farm.logs).toHaveLength(0);
+  });
+
   it('asks which house when it cannot tell', async () => {
     await handleInbound({ phone: HAND, kind: 'text', text: 'House 9, 2 dead' }, deps);
     expect(last().text).toBe('Which pen is "House 9"? Your pens are House 1, House 2. Please send it again with the pen name.');

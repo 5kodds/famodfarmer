@@ -126,6 +126,7 @@ async function transcribe(audio: Uint8Array, mime: string): Promise<string> {
           text: 'This is a WhatsApp voice note from a poultry farm hand in Nigeria, often in Nigerian Pidgin, sometimes with Yoruba, Hausa or Igbo words. ' +
             'Write down exactly what is said, word for word, in the words used. Do not translate, summarise or add anything. ' +
             'Words you will often hear: pen, house, birds, die, dead, bags of feed, crates, eggs, water, vaccine, Oga. ' +
+            'In a Nigerian accent "birds" can sound like "beds": write "birds" when it is about the flock. ' +
             'If nothing can be heard, reply with nothing.'
         }
       ]

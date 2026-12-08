@@ -126,13 +126,22 @@ export function supabaseStore(db: SupabaseClient): Store {
     },
 
     async clearAlerts(houseId, logDate, keepKinds) {
+      const now = new Date().toISOString();
       const logKinds = ['mortality_high', 'feed_drop', 'eggs_drop'].filter((k) => !keepKinds.includes(k));
-      if (!logKinds.length) return;
+      if (logKinds.length) {
+        check(
+          await db.from('alerts')
+            .update({ status: 'handled', handled_note: 'Cleared: the log was corrected.', handled_at: now })
+            .eq('house_id', houseId).eq('log_date', logDate).eq('status', 'open').in('kind', logKinds),
+          'clear alerts'
+        );
+      }
+      // The log came in after all, so the "no log" alert is done.
       check(
         await db.from('alerts')
-          .update({ status: 'handled', handled_note: 'Cleared: the log was corrected.', handled_at: new Date().toISOString() })
-          .eq('house_id', houseId).eq('log_date', logDate).eq('status', 'open').in('kind', logKinds),
-        'clear alerts'
+          .update({ status: 'handled', handled_note: 'Cleared: the log came in.', handled_at: now })
+          .eq('house_id', houseId).eq('log_date', logDate).eq('status', 'open').eq('kind', 'missed_log'),
+        'clear missed-log alert'
       );
     },
 
