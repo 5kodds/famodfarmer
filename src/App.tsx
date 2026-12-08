@@ -4,6 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 import { Shell } from './components/Shell.tsx';
 import { cachedDashboard, clearCache, loadDashboard, markAlertHandled } from './lib/data.ts';
 import { demoDashboard } from './lib/demo.ts';
+import { applyLocal, localId, send, type Change } from './lib/setup.ts';
 import { DEMO, supabase } from './lib/supabase.ts';
 import type { Dashboard } from './lib/types.ts';
 import { Alerts } from './screens/Alerts.tsx';
@@ -88,6 +89,17 @@ export function App() {
     setState({ kind: 'ready', d: { ...state.d, alerts } });
   };
 
+  // Farm set-up changes: sent to the database, or kept on the phone for the sample farm.
+  const apply = useCallback(async (c: Change): Promise<string | null> => {
+    if (state.kind !== 'ready') return null;
+    if (state.d.demo) {
+      const id = localId();
+      setState((prev) => (prev.kind === 'ready' ? { kind: 'ready', d: applyLocal(prev.d, c, id) } : prev));
+      return id;
+    }
+    return send(c, state.d.farm.id);
+  }, [state]);
+
   const signOut = async () => {
     clearCache();
     await supabase?.auth.signOut();
@@ -131,7 +143,7 @@ export function App() {
           <Route path="/" element={<Home d={d} />} />
           <Route path="/flocks" element={<Flocks d={d} />} />
           <Route path="/alerts" element={<Alerts d={d} onHandle={handle} />} />
-          <Route path="/farm" element={<Farm d={d} onSignOut={signOut} />} />
+          <Route path="/farm" element={<Farm d={d} online={online || d.demo} apply={apply} onSaved={refresh} onSignOut={signOut} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Shell>

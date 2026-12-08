@@ -103,9 +103,9 @@ export function demoDashboard(now = new Date()): Dashboard {
     logs,
     alerts,
     members: [
-      { id: 'm1', name: 'Mrs Adeyemi', phone: '2348000000001', role: 'owner', isMe: true },
-      { id: 'm2', name: 'Musa', phone: '2348000000002', role: 'hand', isMe: false },
-      { id: 'm3', name: 'Bola', phone: '2348000000003', role: 'hand', isMe: false }
+      { id: 'm1', name: 'Mrs Adeyemi', phone: '2348000000001', role: 'owner', lang: 'en', getsReminders: false, getsAlerts: true, isMe: true },
+      { id: 'm2', name: 'Musa', phone: '2348000000002', role: 'hand', lang: 'pcm', getsReminders: true, getsAlerts: false, isMe: false },
+      { id: 'm3', name: 'Bola', phone: '2348000000003', role: 'hand', lang: 'en', getsReminders: true, getsAlerts: false, isMe: false }
     ],
     myRole: 'owner',
     syncedAt: `${today}T17:02:00Z`,

@@ -43,7 +43,12 @@ export function messagesFrom(payload: unknown): WaMessage[] {
 }
 
 export function toInbound(m: WaMessage): Inbound {
+  return { ...inboundOf(m), messageId: m.id } as Inbound;
+}
+
+function inboundOf(m: WaMessage): Inbound {
   const phone = m.from;
+  if (m.type === 'reaction') return { phone, kind: 'reaction' };
   if (m.type === 'text' && m.text) return { phone, kind: 'text', text: m.text.body };
   if (m.type === 'button' && m.button) return { phone, kind: 'text', text: m.button.text };
   if (m.type === 'interactive' && m.interactive) {

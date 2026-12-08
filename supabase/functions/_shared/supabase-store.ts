@@ -133,6 +133,10 @@ export function supabaseStore(db: SupabaseClient): Store {
       return (rows ?? []) as { phone: string; lang: Lang }[];
     },
 
+    async saveTranscript(messageId, transcript) {
+      check(await db.from('wa_messages').update({ body: transcript.slice(0, 4000) }).eq('wa_message_id', messageId), 'save transcript');
+    },
+
     async requestDeletion(phone, memberId) {
       check(await db.from('deletion_requests').insert({ phone, member_id: memberId }), 'deletion request');
     },

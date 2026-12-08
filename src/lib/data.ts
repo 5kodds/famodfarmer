@@ -59,7 +59,7 @@ export async function loadDashboard(): Promise<Dashboard | null> {
       .select('house_id, log_date, dead, feed_bags, feed_kg, water_litres, eggs, notes, source, updated_at, farm_members(name)')
       .eq('farm_id', farmId).gte('log_date', since).order('log_date', { ascending: false }),
     supabase.from('alerts').select('*').eq('farm_id', farmId).order('created_at', { ascending: false }).limit(100),
-    supabase.from('farm_members').select('id, name, phone, role, user_id').eq('farm_id', farmId).order('role').order('name'),
+    supabase.from('farm_members').select('id, name, phone, role, lang, gets_reminders, gets_alerts, user_id').eq('farm_id', farmId).order('role').order('name'),
     supabase.from('flock_totals').select('flock_id, dead_total')
   ]);
   for (const r of [farm, houses, flocks, logs, alerts, members, totals]) if (r.error) throw r.error;
@@ -86,7 +86,8 @@ export async function loadDashboard(): Promise<Dashboard | null> {
       date: x.log_date, status: x.status, handledNote: x.handled_note, createdAt: x.created_at
     })),
     members: (members.data ?? []).map((x): MemberRow => ({
-      id: x.id, name: x.name, phone: x.phone, role: x.role, isMe: x.user_id === userId
+      id: x.id, name: x.name, phone: x.phone, role: x.role, lang: x.lang,
+      getsReminders: x.gets_reminders, getsAlerts: x.gets_alerts, isMe: x.user_id === userId
     })),
     myRole,
     syncedAt: new Date().toISOString(),

@@ -209,3 +209,34 @@ body {
 }
 .ff-signin__title strong { font-weight: 600; }
 .ff-signin__demo { margin: 0; text-align: center; font-size: var(--ods-text-body-sm-font-size); }
+
+/* Farm set-up (F2) */
+.ff-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ods-space-2);
+  margin-block-end: var(--ods-space-1);
+}
+.ff-card-head .ff-card-title { margin: 0; }
+.ff-form { display: flex; flex-direction: column; gap: var(--ods-space-5); }
+.ff-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ods-space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.ff-fieldset__legend {
+  padding: 0;
+  margin-block-end: var(--ods-space-3);
+  font-family: var(--ods-text-label-md-font-family);
+  font-size: var(--ods-text-label-md-font-size);
+  font-weight: var(--ods-text-label-md-font-weight);
+  line-height: var(--ods-text-label-md-line-height);
+  color: var(--ods-color-text-primary);
+}
+.ff-footer-start { margin-inline-end: auto; }
+.ff-rows .ff-row .ods-button[data-size='sm'] { flex: none; }

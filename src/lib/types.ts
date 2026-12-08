@@ -58,6 +58,9 @@ export interface MemberRow {
   name: string;
   phone: string;
   role: Role;
+  lang: 'en' | 'pcm';
+  getsReminders: boolean;
+  getsAlerts: boolean;
   isMe: boolean;
 }
 

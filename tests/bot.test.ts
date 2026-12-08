@@ -16,6 +16,7 @@ function makeFarm() {
   const logs: { houseId: string; logDate: string; entry: MatchedEntry; feedKg: number | null }[] = [];
   const alerts: AlertDraft[] = [];
   const deletions: { phone: string; memberId: string | null }[] = [];
+  const transcripts: Record<string, string> = {};
   // A quiet week in House 2: 1 dead a day, 4 bags (100 kg) of feed.
   const history: DayLog[] = ['2026-12-06', '2026-12-05', '2026-12-04', '2026-12-03', '2026-12-02']
     .map((date) => ({ date, dead: 1, feedKg: 100, eggs: null }));
@@ -52,9 +53,10 @@ function makeFarm() {
     },
     alertRecipients: async () => members.filter((m) => m.role !== 'hand').map((m) => ({ phone: m.phone, lang: m.lang })),
     savePhoto: async () => 'f1/2026-12-07/photo.jpg',
-    requestDeletion: async (phone, memberId) => { deletions.push({ phone, memberId }); }
+    requestDeletion: async (phone, memberId) => { deletions.push({ phone, memberId }); },
+    saveTranscript: async (messageId, transcript) => { transcripts[messageId] = transcript; }
   };
-  return { members, pendings, logs, alerts, deletions, store };
+  return { members, pendings, logs, alerts, deletions, transcripts, store };
 }
 
 /** A stand-in for the language model: reads "House N, X dead, Y bags, Z eggs" in English or Pidgin. */
@@ -170,5 +172,21 @@ describe('WhatsApp conversation', () => {
   it('saves a photo and asks for a voice note about it', async () => {
     await handleInbound({ phone: HAND, kind: 'image', mediaId: 'i1' }, deps);
     expect(last().text).toBe('Photo saved ✅ Send a voice note to say what it shows.');
+  });
+
+  it('stays quiet when someone reacts to a message with an emoji', async () => {
+    await handleInbound({ phone: HAND, kind: 'reaction', messageId: 'r1' }, deps);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('keeps what every voice note was heard as, even when no numbers were found', async () => {
+    deps.reader.transcribe = async () => 'the birds look fine today';
+    await handleInbound({ phone: HAND, kind: 'audio', mediaId: 'a3', messageId: 'wamid.1' }, deps);
+    expect(farm.transcripts['wamid.1']).toBe('the birds look fine today');
+    expect(last().text).toContain("couldn't find any numbers");
+
+    deps.reader.transcribe = async () => '';
+    await handleInbound({ phone: HAND, kind: 'audio', mediaId: 'a4', messageId: 'wamid.2' }, deps);
+    expect(farm.transcripts['wamid.2']).toBe('(nothing heard)');
   });
 });

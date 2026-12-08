@@ -67,6 +67,8 @@ export interface Store {
   savePhoto(farmId: string, logDate: string, bytes: Uint8Array, mime: string): Promise<string>;
   /** Records a request to delete this number's data, for a person to carry out (privacy policy: within 30 days). */
   requestDeletion(phone: string, memberId: string | null): Promise<void>;
+  /** Keeps what the voice note was heard as, on the incoming message, so misreads can be checked later. */
+  saveTranscript(messageId: string, transcript: string): Promise<void>;
 }
 
 export interface Channel {
@@ -82,11 +84,14 @@ export interface Reader {
   parse(text: string, houseNames: string[], today: string): Promise<ParseResult>;
 }
 
-export type Inbound =
+export type Inbound = (
   | { phone: string; kind: 'text'; text: string }
   | { phone: string; kind: 'audio'; mediaId: string }
   | { phone: string; kind: 'image'; mediaId: string; caption?: string }
-  | { phone: string; kind: 'other' };
+  /** Emoji reactions, read receipts and the like: no reply. */
+  | { phone: string; kind: 'reaction' }
+  | { phone: string; kind: 'other' }
+) & { messageId?: string };
 
 export interface Deps {
   store: Store;
@@ -102,6 +107,7 @@ export function farmDate(now: Date, timezone: string): string {
 
 export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
   const { store, channel } = deps;
+  if (msg.kind === 'reaction') return;
   const member = await store.findMember(msg.phone);
 
   // Anyone, on a farm or not, can ask for their data to be deleted.
@@ -167,6 +173,7 @@ export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
   } catch (e) {
     console.error('transcription failed', e);
   }
+  if (msg.messageId) await store.saveTranscript(msg.messageId, transcript || '(nothing heard)');
   if (!transcript) {
     await channel.reply(msg.phone, say.couldNotHear(lang));
     return;
