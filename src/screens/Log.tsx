@@ -169,7 +169,7 @@ export function Log({ d, online, queued, onQueue }: {
           <div className="ods-alert" data-variant="info">
             <div className="ods-alert__content">
               <p className="ods-alert__body">
-                {house?.name} already has {existing.pending ? 'a log waiting to send' : `a log from ${SOURCE_LABEL[existing.source]}`}: {describe(existing)}. Saving replaces it.
+                {house?.name} already has {existing.pending ? 'a log waiting to send' : `a log from ${SOURCE_LABEL[existing.source] === "App" ? "the app" : SOURCE_LABEL[existing.source].toLowerCase()}`}: {describe(existing)}. Saving replaces it.
               </p>
             </div>
           </div>
