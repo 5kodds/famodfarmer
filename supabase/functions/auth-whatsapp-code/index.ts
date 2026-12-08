@@ -39,5 +39,6 @@ Deno.serve(async (req) => {
 
   const sent = await sendLoginCode(db, phone, code, loginCode(code));
   if (!sent) return fail(502, "WhatsApp didn't accept the message. Try again in a minute.");
-  return new Response(null, { status: 200 });
+  // Supabase Auth needs a JSON body with a Content-Type, even on success, or it reports the hook as failed.
+  return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
 });
