@@ -39,6 +39,11 @@ function farmMinutes(now: Date, tz: string): number {
   return h * 60 + m;
 }
 
+/** 23:59 yesterday on the farm's clock, to show yesterday's numbers with today's rules. */
+export function endOfYesterday(d: Dashboard, now = new Date()): Date {
+  return new Date(now.getTime() - (farmMinutes(now, d.farm.timezone) + 1) * 60000);
+}
+
 export function birdsAlive(f: FlockRow): number {
   return Math.max(f.birdsStart - f.deadTotal, 0);
 }
@@ -121,7 +126,7 @@ export function clock(iso: string, timezone: string) {
 }
 
 export const SOURCE_LABEL: Record<LogRow['source'], string> = {
-  whatsapp_voice: 'voice note',
-  whatsapp_text: 'WhatsApp',
-  app_form: 'form'
+  whatsapp_voice: 'Voice note',
+  whatsapp_text: 'WhatsApp text',
+  app_form: 'App'
 };

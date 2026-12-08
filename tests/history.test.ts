@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { endOfYesterday, today } from '../src/lib/stats.ts';
+import { demoDashboard } from '../src/lib/demo.ts';
 import { addMonths, groupByDay, monthLabel, monthRange, sourceLabel, totals } from '../src/lib/history.ts';
 import type { LogRow } from '../src/lib/types.ts';
 
@@ -31,5 +33,14 @@ describe('log history', () => {
   it('names where a log came from', () => {
     expect(sourceLabel('whatsapp_voice')).toBe('Voice note');
     expect(sourceLabel('app_form')).toBe('App');
+  });
+});
+
+describe('home day', () => {
+  it('shows the last minute of yesterday on the farm clock', () => {
+    const d = demoDashboard();
+    const now = new Date('2026-12-09T00:08:00+01:00'); // 00:08 in Lagos
+    expect(today(d, now)).toBe('2026-12-09');
+    expect(today(d, endOfYesterday(d, now))).toBe('2026-12-08');
   });
 });

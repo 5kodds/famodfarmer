@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { PageTitle } from '../components/Shell.tsx';
 import { StatTile, type Sentiment } from '../components/StatTile.tsx';
 import { BOT_NUMBER } from '../lib/supabase.ts';
-import { birdsAlive, clock, farmTrend, feedPerBird, fmt, housesToday, shortDate, SOURCE_LABEL, today, type HouseState } from '../lib/stats.ts';
+import {
+  birdsAlive, clock, endOfYesterday, farmTrend, feedPerBird, fmt, housesToday, shortDate, SOURCE_LABEL, today, type HouseState
+} from '../lib/stats.ts';
 import type { Dashboard } from '../lib/types.ts';
 
 const STATE_BADGE: Record<HouseState, { variant: string; word: string }> = {
@@ -15,22 +18,32 @@ const STATE_BADGE: Record<HouseState, { variant: string; word: string }> = {
   empty: { variant: 'neutral', word: 'Empty' }
 };
 
-/** Today's farm at a glance (PRD F7): the one place an absent owner checks each evening. */
+type View = 'today' | 'yesterday';
+
+/**
+ * The farm at a glance (PRD F7). Logs come in the evening, so until a pen logs today the page opens on
+ * yesterday's numbers instead of an empty day.
+ */
 export function Home({ d }: { d: Dashboard }) {
-  const day = today(d);
-  const houses = housesToday(d);
+  const now = new Date();
+  const loggedToday = d.logs.some((l) => l.date === today(d, now));
+  const [view, setView] = useState<View>(loggedToday ? 'today' : 'yesterday');
+  const at = view === 'today' ? now : endOfYesterday(d, now);
+  const word = view === 'today' ? 'today' : 'yesterday';
+  const day = today(d, at);
+  const houses = housesToday(d, at);
   const active = houses.filter((h) => h.flock);
   const logged = active.filter((h) => h.log);
   const birds = d.flocks.reduce((s, f) => s + birdsAlive(f), 0);
   const topAlert = d.alerts.find((a) => a.status === 'open' && a.severity === 'danger') ??
     d.alerts.find((a) => a.status === 'open' && a.severity === 'warning');
 
-  const dead = farmTrend(d, (l) => l.dead);
+  const dead = farmTrend(d, (l) => l.dead, undefined, at);
   const hasLayers = d.flocks.some((f) => f.kind === 'layer');
   const layerHouses = d.flocks.filter((f) => f.kind === 'layer').map((f) => f.houseId);
-  const eggs = farmTrend(d, (l) => l.eggs, layerHouses);
+  const eggs = farmTrend(d, (l) => l.eggs, layerHouses, at);
   const feedKind = hasLayers ? 'layer' : 'broiler';
-  const feed = feedPerBird(d, feedKind);
+  const feed = feedPerBird(d, feedKind, at);
 
   const deadSentiment: Sentiment =
     dead.today === null || dead.avg7 === null ? 'neutral'
@@ -48,9 +61,18 @@ export function Home({ d }: { d: Dashboard }) {
     <>
       <PageTitle
         lead="Your flock,"
-        strong="today"
+        strong={word}
         meta={`${shortDate(day, d.farm.timezone)} · ${active.length} ${active.length === 1 ? 'pen' : 'pens'} · ${fmt(birds)} birds`}
       />
+
+      <div className="ods-tabs" role="tablist" aria-label="Day">
+        {(['yesterday', 'today'] as View[]).map((v) => (
+          <button key={v} className="ods-tabs__tab" type="button" role="tab" aria-selected={view === v}
+            onClick={() => setView(v)}>
+            {v === 'today' ? 'Today' : 'Yesterday'}
+          </button>
+        ))}
+      </div>
 
       <div className="ff-actions">
         {logHref ? (
@@ -78,20 +100,20 @@ export function Home({ d }: { d: Dashboard }) {
 
       <div className="ff-tiles">
         <StatTile
-          label="Dead today"
+          label={`Dead ${word}`}
           value={fmt(dead.today)}
           unit="birds"
           sentiment={deadSentiment}
           delta={dead.avg7 !== null ? <>{dead.today !== null && dead.today > dead.avg7 ? '▲' : '▼'} <span className="ods-stat__context">7-day avg {fmt(dead.avg7, 1)}</span></> : null}
-          spoken={`Dead today, ${fmt(dead.today)} birds${dead.avg7 !== null ? `, against a 7-day average of ${fmt(dead.avg7, 1)}` : ''}.`}
+          spoken={`Dead ${word}, ${fmt(dead.today)} birds${dead.avg7 !== null ? `, against a 7-day average of ${fmt(dead.avg7, 1)}` : ''}.`}
         />
         {hasLayers ? (
           <StatTile
-            label="Eggs today"
+            label={`Eggs ${word}`}
             value={fmt(eggs.today)}
             sentiment={eggSentiment}
             delta={eggs.avg7 !== null ? <>{eggs.today !== null && eggs.today >= eggs.avg7 ? '▲' : '▼'} <span className="ods-stat__context">7-day avg {fmt(eggs.avg7)}</span></> : null}
-            spoken={`Eggs today, ${fmt(eggs.today)}${eggs.avg7 !== null ? `, against a 7-day average of ${fmt(eggs.avg7)}` : ''}.`}
+            spoken={`Eggs ${word}, ${fmt(eggs.today)}${eggs.avg7 !== null ? `, against a 7-day average of ${fmt(eggs.avg7)}` : ''}.`}
           />
         ) : (
           <StatTile label="Birds alive" value={fmt(birds)} spoken={`Birds alive, ${fmt(birds)}.`} />
@@ -102,7 +124,7 @@ export function Home({ d }: { d: Dashboard }) {
           unit="g"
           sentiment={feedSentiment}
           delta={feed.avg7 !== null ? <span className="ods-stat__context">7-day avg {fmt(feed.avg7)} g</span> : null}
-          spoken={`Feed per ${feedKind} today, ${fmt(feed.today)} grams${feed.avg7 !== null ? `, against a 7-day average of ${fmt(feed.avg7)} grams` : ''}.`}
+          spoken={`Feed per ${feedKind} ${word}, ${fmt(feed.today)} grams${feed.avg7 !== null ? `, against a 7-day average of ${fmt(feed.avg7)} grams` : ''}.`}
         />
         <StatTile
           label="Pens logged"
@@ -110,12 +132,12 @@ export function Home({ d }: { d: Dashboard }) {
           unit={`of ${active.length}`}
           sentiment={late.length ? 'warning' : logged.length === active.length ? 'positive' : 'neutral'}
           delta={late.length ? `${late.join(', ')} not yet` : logged.length === active.length ? 'All logged' : null}
-          spoken={`${logged.length} of ${active.length} pens logged today${late.length ? `. Still waiting for ${late.join(', ')}` : ''}.`}
+          spoken={`${logged.length} of ${active.length} pens logged ${word}${late.length ? `. Still waiting for ${late.join(', ')}` : ''}.`}
         />
       </div>
 
       <section className="ods-card ff-list" data-size="sm" aria-labelledby="today-logs">
-        <h2 className="ods-visually-hidden" id="today-logs">Today's logs</h2>
+        <h2 className="ods-visually-hidden" id="today-logs">{view === 'today' ? "Today's logs" : "Yesterday's logs"}</h2>
         <ul className="ff-rows">
           {houses.map(({ house, log, state }) => (
             <li className="ff-row" key={house.id}>
@@ -124,7 +146,8 @@ export function Home({ d }: { d: Dashboard }) {
                 <span className="ff-row__meta">
                   {log
                     ? `${log.loggedBy ?? 'Logged'} · ${SOURCE_LABEL[log.source]} · ${clock(log.updatedAt, d.farm.timezone)}`
-                    : state === 'empty' ? 'No flock in this pen' : `No log yet · reminder at ${d.farm.reminderTime}`}
+                    : state === 'empty' ? 'No flock in this pen'
+                      : view === 'yesterday' ? 'No log' : `No log yet · reminder at ${d.farm.reminderTime}`}
                 </span>
               </div>
               <span className="ods-badge" data-variant={STATE_BADGE[state].variant}>{STATE_BADGE[state].word}</span>

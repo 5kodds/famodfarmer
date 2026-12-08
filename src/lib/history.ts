@@ -3,6 +3,7 @@
 // so a month seen once still opens without signal.
 import { supabase } from './supabase.ts';
 import { LOG_COLUMNS, toLogRow } from './data.ts';
+import { SOURCE_LABEL } from './stats.ts';
 import type { LogRow } from './types.ts';
 
 /** A calendar month, "2026-12". */
@@ -49,7 +50,7 @@ export function totals(logs: LogRow[]): Totals {
 }
 
 export function sourceLabel(s: LogRow['source']): string {
-  return s === 'whatsapp_voice' ? 'Voice note' : s === 'whatsapp_text' ? 'WhatsApp text' : 'App';
+  return SOURCE_LABEL[s];
 }
 
 const cacheKey = (farmId: string, m: Month) => `ff-logs-${farmId}-${m}`;
