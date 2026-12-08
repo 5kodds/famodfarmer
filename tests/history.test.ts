@@ -44,3 +44,20 @@ describe('home day', () => {
     expect(today(d, endOfYesterday(d, now))).toBe('2026-12-08');
   });
 });
+
+describe('pen week numbers', () => {
+  it('laying rate, feed per egg and weekly deaths come only from logged days', async () => {
+    const { penWeek } = await import('../src/lib/stats.ts');
+    const d = demoDashboard(new Date('2026-12-08T20:00:00Z'));
+    d.logs = [
+      { houseId: 'x', date: '2026-12-08', dead: 2, feedBags: 4, feedKg: 100, waterLitres: null, eggs: 800, notes: null, source: 'app_form', loggedBy: null, updatedAt: '' },
+      { houseId: 'x', date: '2026-12-07', dead: 0, feedBags: 4, feedKg: 100, waterLitres: null, eggs: null, notes: null, source: 'app_form', loggedBy: null, updatedAt: '' },
+      { houseId: 'x', date: '2026-11-30', dead: 9, feedBags: 4, feedKg: 100, waterLitres: null, eggs: 900, notes: null, source: 'app_form', loggedBy: null, updatedAt: '' }
+    ];
+    const w = penWeek(d, 'x', 1000, new Date('2026-12-08T20:00:00Z'));
+    expect(w.layingRate).toBe(80); // 800 eggs on the one day with eggs, 1,000 birds
+    expect(w.feedPerEgg).toBe(125); // 100 kg over 800 eggs; the day without eggs is left out
+    expect(w.weekDead).toBe(2); // 30 Nov is outside the 7 days
+    expect(penWeek(d, 'none', 1000).layingRate).toBeNull();
+  });
+});

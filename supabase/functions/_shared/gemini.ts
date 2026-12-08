@@ -4,6 +4,8 @@
 //  - GCP_SERVICE_ACCOUNT_JSON: a Google Cloud service account key, for Vertex AI (billed to the Cloud project).
 // If both are set, Vertex is used. Optional: GEMINI_MODEL, and GCP_LOCATION for Vertex.
 import type { Reader } from './core/bot.ts';
+import { answerRules } from './core/facts.ts';
+import type { Lang } from './core/types.ts';
 import { normaliseParse, systemPrompt } from './core/parse.ts';
 
 interface ServiceAccount {
@@ -185,4 +187,13 @@ async function parse(text: string, houseNames: string[], today: string) {
   return normaliseParse(raw);
 }
 
-export const geminiReader: Reader = { transcribe, parse };
+/** Words a short answer from the farm facts. */
+async function answer(question: string, facts: string, lang: Lang): Promise<string> {
+  return await generate({
+    systemInstruction: { parts: [{ text: `${answerRules(lang)}\n\nFARM FACTS\n${facts}` }] },
+    contents: [{ role: 'user', parts: [{ text: question.slice(0, 1000) }] }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: 300 }
+  });
+}
+
+export const geminiReader: Reader = { transcribe, parse, answer };

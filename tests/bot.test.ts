@@ -23,6 +23,16 @@ function makeFarm() {
     .map((date) => ({ date, dead: 1, feedKg: 100, eggs: null }));
 
   const store: Store = {
+    factsData: async () => ({
+      pens: houses,
+      flocks: [{ houseId: 'h1', kind: 'layer', birdsStart: 500, startDate: '2026-10-01', deadTotal: 10 },
+        { houseId: 'h2', kind: 'layer', birdsStart: 800, startDate: '2026-10-01', deadTotal: 20 }],
+      logs: [
+        ...logs.map((l) => ({ houseId: l.houseId, date: l.logDate, dead: l.entry.dead, feedBags: l.entry.feedBags, eggs: l.entry.eggs, loggedBy: 'Musa' })),
+        ...history.map((h) => ({ houseId: 'h2', date: h.date, dead: h.dead, feedBags: 4, eggs: null, loggedBy: 'Musa' }))
+      ],
+      openAlerts: []
+    }),
     findMember: async (phone) => members.find((m) => m.phone === phone) ?? null,
     farm: async () => ({ id: 'f1', name: 'Adeyemi Farms', timezone: 'Africa/Lagos', feedBagKg: 25 }),
     houses: async () => houses,
@@ -91,11 +101,13 @@ function fakeParse(text: string): ParseResult {
 describe('WhatsApp conversation', () => {
   let farm: ReturnType<typeof makeFarm>;
   let sent: { to: string; text: string; template?: string }[];
+  let asked: { question: string; facts: string }[];
   let deps: Deps;
 
   beforeEach(() => {
     farm = makeFarm();
     sent = [];
+    asked = [];
     deps = {
       store: farm.store,
       channel: {
@@ -105,7 +117,8 @@ describe('WhatsApp conversation', () => {
       },
       reader: {
         transcribe: async () => 'House 2, 5 birds die today, we give 4 bags feed, eggs na 310',
-        parse: async (text) => fakeParse(text)
+        parse: async (text) => fakeParse(text),
+        answer: async (question, facts) => { asked.push({ question, facts }); return 'House 2 logged today ✅'; }
       },
       now: () => new Date('2026-12-07T17:30:00Z') // 18:30 in Lagos
     };
@@ -144,6 +157,27 @@ describe('WhatsApp conversation', () => {
     await handleInbound({ phone: HAND, kind: 'text', text: '1' }, deps);
     expect(farm.alerts).toEqual([]);
     expect(last().text).toBe('Saved ✅ Thank you.');
+  });
+
+  it("answers an owner's question from the farm facts, and saves nothing", async () => {
+    await handleInbound({ phone: HAND, kind: 'text', text: 'House 2, 1 dead, 4 bags feed' }, deps);
+    await handleInbound({ phone: HAND, kind: 'text', text: '1' }, deps);
+    await handleInbound({ phone: OWNER, kind: 'text', text: 'did house 2 log yet' }, deps);
+    expect(last()).toEqual({ to: OWNER, text: 'House 2 logged today ✅' });
+    expect(asked).toHaveLength(1);
+    expect(asked[0].facts).toContain('Today (2026-12-07): logged House 2; not logged House 1.');
+    expect(farm.logs).toHaveLength(1);
+  });
+
+  it("treats a farm hand's question as a report, not a question for the farm records", async () => {
+    await handleInbound({ phone: HAND, kind: 'text', text: 'did house 2 log yet?' }, deps);
+    expect(asked).toHaveLength(0);
+  });
+
+  it('says it cannot answer when the AI fails', async () => {
+    deps.reader.answer = async () => { throw new Error('down'); };
+    await handleInbound({ phone: OWNER, kind: 'text', text: 'how many eggs this week?' }, deps);
+    expect(last().text).toBe("Sorry, I can't answer that right now. The Records page in the app has every log.");
   });
 
   it('lets the farm hand fix a wrong number before saving', async () => {

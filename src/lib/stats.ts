@@ -130,3 +130,33 @@ export const SOURCE_LABEL: Record<LogRow['source'], string> = {
   whatsapp_text: 'WhatsApp text',
   app_form: 'App'
 };
+
+export interface PenWeek {
+  /** Eggs per logged day as a share of birds alive, %. */
+  layingRate: number | null;
+  /** Grams of feed per egg, over days that logged both. */
+  feedPerEgg: number | null;
+  /** Deaths in the last 7 days as a share of the birds at the start of the week, %. */
+  weekMortality: number | null;
+  weekDead: number | null;
+}
+
+/** A pen's last 7 days (today included), worked out from its logs only. "—" when nothing was reported. */
+export function penWeek(d: Dashboard, houseId: string, alive: number, now = new Date()): PenWeek {
+  const day = today(d, now);
+  const from = addDays(day, -6);
+  const week = d.logs.filter((l) => l.houseId === houseId && l.date >= from && l.date <= day);
+  const eggDays = week.filter((l) => l.eggs !== null);
+  const eggs = eggDays.reduce((s, l) => s + (l.eggs ?? 0), 0);
+  const both = week.filter((l) => l.eggs !== null && l.eggs > 0 && l.feedKg !== null);
+  const bothEggs = both.reduce((s, l) => s + (l.eggs ?? 0), 0);
+  const bothFeed = both.reduce((s, l) => s + (l.feedKg ?? 0), 0);
+  const deadDays = week.filter((l) => l.dead !== null);
+  const weekDead = deadDays.length ? deadDays.reduce((s, l) => s + (l.dead ?? 0), 0) : null;
+  return {
+    layingRate: eggDays.length && alive > 0 ? (eggs / eggDays.length / alive) * 100 : null,
+    feedPerEgg: bothEggs > 0 ? (bothFeed * 1000) / bothEggs : null,
+    weekMortality: weekDead !== null && alive + weekDead > 0 ? (weekDead / (alive + weekDead)) * 100 : null,
+    weekDead
+  };
+}

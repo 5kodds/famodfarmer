@@ -1,4 +1,4 @@
-import { birdsAlive, flockAgeDays, fmt, houseSeries, today } from '../lib/stats.ts';
+import { birdsAlive, flockAgeDays, fmt, houseSeries, penWeek, today } from '../lib/stats.ts';
 import type { Dashboard, FlockRow, HouseRow } from '../lib/types.ts';
 
 /** Each flock's trend over the last 14 days (PRD F7). Shown on the Records page's Flocks tab. */
@@ -28,8 +28,8 @@ function FlockCard({ d, house, flock }: { d: Dashboard; house: HouseRow; flock: 
   const age = flockAgeDays(flock, day);
   const mortality = (flock.deadTotal / flock.birdsStart) * 100;
   const deaths = houseSeries(d, house.id, (l) => l.dead);
-  const eggs = houseSeries(d, house.id, (l) => l.eggs, 7);
   const feed = houseSeries(d, house.id, (l) => l.feedKg, 7);
+  const week = penWeek(d, house.id, alive);
   const avg = (xs: { value: number | null }[]) => {
     const v = xs.map((x) => x.value).filter((x): x is number => x !== null);
     return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
@@ -45,16 +45,24 @@ function FlockCard({ d, house, flock }: { d: Dashboard; house: HouseRow; flock: 
       </header>
       <p className="ff-flock__meta">
         {flock.breed ? `${flock.breed} · ` : ''}
-        {flock.kind === 'broiler' ? `Day ${age}` : `Week ${Math.floor(age / 7)}`} · started {fmt(flock.birdsStart)} birds
+        {flock.kind === 'broiler' ? `Day ${age}` : `Week ${Math.floor(age / 7)}`} · started {fmt(flock.birdsStart)} birds ·
+        {' '}{fmt(mortality, 1)}% lost to date
       </p>
 
       <dl className="ff-figures">
         <div><dt>Birds alive</dt><dd>{fmt(alive)}</dd></div>
-        <div><dt>Mortality to date</dt><dd>{fmt(mortality, 1)}%</dd></div>
+        {flock.kind === 'layer' && (
+          <div><dt>Laying rate, 7 days</dt><dd>{week.layingRate === null ? '—' : `${fmt(week.layingRate, 1)}%`}</dd></div>
+        )}
         {flock.kind === 'layer'
-          ? <div><dt>Eggs, 7-day avg</dt><dd>{fmt(avg(eggs))}</dd></div>
-          : <div><dt>Feed, 7-day avg</dt><dd>{fmt(avgFeed)} kg</dd></div>}
-        <div><dt>Feed per bird</dt><dd>{avgFeed !== null && alive ? `${fmt((avgFeed * 1000) / alive)} g` : '—'}</dd></div>
+          ? <div><dt>Feed per egg</dt><dd>{week.feedPerEgg === null ? '—' : `${fmt(week.feedPerEgg)} g`}</dd></div>
+          : <div><dt>Feed per bird</dt><dd>{avgFeed !== null && alive ? `${fmt((avgFeed * 1000) / alive)} g` : '—'}</dd></div>}
+        <div>
+          <dt>Deaths, 7 days</dt>
+          <dd>{week.weekMortality === null ? '—' : `${fmt(week.weekMortality, 2)}%`}</dd>
+          {week.weekDead !== null && <p className="ff-figures__note">{fmt(week.weekDead)} birds</p>}
+        </div>
+        {flock.kind === 'broiler' && <div><dt>Feed, 7-day avg</dt><dd>{fmt(avgFeed)} kg</dd></div>}
       </dl>
 
       <DeathChart houseName={house.name} series={deaths} />

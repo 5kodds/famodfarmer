@@ -26,6 +26,10 @@ Farm hand ──voice note──▶ WhatsApp ──▶ whatsapp-webhook ──�
 - **Alerts compare each pen with its own normal** (its last 7 days), so a big farm and a small farm are judged fairly. No diagnoses, no drug doses: alerts say what changed and point to the vet.
 - **Works offline.** The dashboard is a PWA: the app and the last numbers stay on the phone.
 
+
+### Ask your farm (owners and managers)
+An owner or manager can text the bot a question, like "did pen 3 log yet?" or "how many eggs this week?". Code works out the facts from the records (who logged today and yesterday, each pen's last 7 days against the 7 before, this month and last month, the last 14 days of logs, open alerts), and the AI only words a 3-line answer from them, in English or Pidgin. It never diagnoses or names a medicine. Nothing is saved. Farm hands' messages are always read as reports.
+
 ## What's here
 
 | Path | What it is |

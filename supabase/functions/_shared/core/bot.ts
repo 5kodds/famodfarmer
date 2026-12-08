@@ -3,6 +3,8 @@
 // so the whole conversation can be tested with fakes (tests/bot.test.ts) and the providers can be swapped.
 import { evaluateHouseDay, feedKg } from './alerts.ts';
 import { matchHouse } from './houses.ts';
+import { farmFacts, isQuestion, type FactsInput } from './facts.ts';
+import { addDays } from './summary.ts';
 import * as say from './messages.ts';
 import type { AlertDraft, DayLog, House, Lang, MatchedEntry, ParseResult } from './types.ts';
 
@@ -69,6 +71,8 @@ export interface Store {
   savePhoto(farmId: string, logDate: string, bytes: Uint8Array, mime: string): Promise<string>;
   /** Records a request to delete this number's data, for a person to carry out (privacy policy: within 30 days). */
   requestDeletion(phone: string, memberId: string | null): Promise<void>;
+  /** Pens, active flocks, logs since `since` and open alerts, for answering an owner's question. */
+  factsData(farmId: string, since: string): Promise<Omit<FactsInput, 'farmName' | 'today'>>;
   /** Keeps what the voice note was heard as, on the incoming message, so misreads can be checked later. */
   saveTranscript(messageId: string, transcript: string): Promise<void>;
 }
@@ -84,6 +88,8 @@ export interface Channel {
 export interface Reader {
   transcribe(audio: Uint8Array, mime: string): Promise<string>;
   parse(text: string, houseNames: string[], today: string): Promise<ParseResult>;
+  /** Words a short answer to an owner's question from the farm facts, which code has already worked out. */
+  answer(question: string, facts: string, lang: Lang): Promise<string>;
 }
 
 export type Inbound = (
@@ -163,6 +169,10 @@ export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
       await channel.reply(msg.phone, say.help(lang));
       return;
     }
+    if (member.role !== 'hand' && isQuestion(msg.text)) {
+      await answerQuestion(msg.text, member, farm, today, deps);
+      return;
+    }
     await readAndAsk(msg.text, 'whatsapp_text', null, member, farm, today, deps);
     return;
   }
@@ -181,6 +191,21 @@ export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
     return;
   }
   await readAndAsk(transcript, 'whatsapp_voice', transcript, member, farm, today, deps);
+}
+
+/** "Ask your farm": code gathers the facts, the AI words the answer. Nothing is saved. */
+async function answerQuestion(question: string, member: Member, farm: Farm, today: string, deps: Deps): Promise<void> {
+  // Far enough back for "last month".
+  const data = await deps.store.factsData(farm.id, addDays(`${today.slice(0, 7)}-01`, -31));
+  const facts = farmFacts({ ...data, farmName: farm.name, today });
+  let text: string;
+  try {
+    text = (await deps.reader.answer(question, facts, member.lang)).trim();
+  } catch (e) {
+    console.error('answer failed', e);
+    text = '';
+  }
+  await deps.channel.reply(member.phone, text ? text.slice(0, 700) : say.cantAnswer(member.lang));
 }
 
 /** Read the numbers, match the houses, and send the read-back for a yes or a fix. */

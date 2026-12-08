@@ -5,6 +5,8 @@
 //    an outage), Gemini reads them instead, so a farm hand never waits on one provider.
 import type { Reader } from './core/bot.ts';
 import { LOG_TOOL, normaliseParse, systemPrompt } from './core/parse.ts';
+import { answerRules } from './core/facts.ts';
+import type { Lang } from './core/types.ts';
 import { geminiReader, hasGemini } from './gemini.ts';
 
 /**
@@ -57,6 +59,29 @@ async function parse(text: string, houseNames: string[], today: string) {
   return normaliseParse(call?.input);
 }
 
+/** Claude words a short answer from the farm facts. */
+async function answer(question: string, facts: string, lang: Lang): Promise<string> {
+  const key = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!key) throw new Error('ANTHROPIC_API_KEY is not set');
+  const workspace = Deno.env.get('ANTHROPIC_WORKSPACE_ID')?.trim();
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json',
+      ...(workspace ? { 'anthropic-workspace-id': workspace } : {})
+    },
+    body: JSON.stringify({
+      model: Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-haiku-5-5',
+      max_tokens: 300,
+      system: `${answerRules(lang)}\n\nFARM FACTS\n${facts}`,
+      messages: [{ role: 'user', content: question.slice(0, 1000) }]
+    })
+  });
+  if (!res.ok) throw new Error(`answer failed: ${res.status} ${await res.text()}`);
+  const json = await res.json();
+  return (json.content ?? []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('').trim();
+}
+
 const hasClaude = () => Boolean(Deno.env.get('ANTHROPIC_API_KEY')?.trim());
 
 /** Picks the provider at call time, so changing secrets needs no redeploy. */
@@ -70,6 +95,16 @@ export const aiReader: Reader = {
       if (!hasGemini()) throw e;
       console.error('Claude could not read the log, using Gemini instead:', e instanceof Error ? e.message : e);
       return geminiReader.parse(text, houses, today);
+    }
+  },
+  answer: async (question, facts, lang) => {
+    if (!hasClaude()) return geminiReader.answer(question, facts, lang);
+    try {
+      return await answer(question, facts, lang);
+    } catch (e) {
+      if (!hasGemini()) throw e;
+      console.error('Claude could not answer, using Gemini instead:', e instanceof Error ? e.message : e);
+      return geminiReader.answer(question, facts, lang);
     }
   }
 };

@@ -134,3 +134,9 @@ export function classifyReply(text: string): ReplyIntent {
   if (/^(help|hi|hello|good (morning|afternoon|evening)|how far)$/.test(t)) return 'help';
   return 'other';
 }
+
+export function cantAnswer(lang: Lang): string {
+  return lang === 'pcm'
+    ? 'Sorry, I no fit answer that one now. The Records page for the app get every log.'
+    : "Sorry, I can't answer that right now. The Records page in the app has every log.";
+}

@@ -105,6 +105,32 @@ export function supabaseStore(db: SupabaseClient): Store {
       return (rows ?? []).map((r) => ({ date: r.log_date, dead: n(r.dead), feedKg: n(r.feed_kg), eggs: n(r.eggs) }) as DayLog);
     },
 
+    async factsData(farmId, since) {
+      const [houses, flocks, totals, logs, alerts] = await Promise.all([
+        db.from('houses').select('id, name').eq('farm_id', farmId).order('sort').order('name'),
+        db.from('flocks').select('id, house_id, kind, birds_start, start_date').eq('farm_id', farmId).eq('status', 'active'),
+        db.from('flock_totals').select('flock_id, dead_total'),
+        db.from('daily_logs').select('house_id, log_date, dead, feed_bags, eggs, farm_members(name)')
+          .eq('farm_id', farmId).gte('log_date', since).order('log_date', { ascending: false }),
+        db.from('alerts').select('log_date, title, houses(name)').eq('farm_id', farmId).eq('status', 'open')
+          .order('created_at', { ascending: false }).limit(20)
+      ]);
+      const dead = new Map((check(totals, 'flock totals') ?? []).map((t) => [t.flock_id, Number(t.dead_total)]));
+      return {
+        pens: check(houses, 'houses') ?? [],
+        flocks: (check(flocks, 'flocks') ?? []).map((x) => ({
+          houseId: x.house_id, kind: x.kind, birdsStart: x.birds_start, startDate: x.start_date, deadTotal: dead.get(x.id) ?? 0
+        })),
+        // deno-lint-ignore no-explicit-any
+        logs: (check(logs, 'logs') ?? []).map((l: any) => ({
+          houseId: l.house_id, date: l.log_date, dead: n(l.dead), feedBags: n(l.feed_bags), eggs: n(l.eggs),
+          loggedBy: l.farm_members?.name ?? null
+        })),
+        // deno-lint-ignore no-explicit-any
+        openAlerts: (check(alerts, 'alerts') ?? []).map((a: any) => ({ penName: a.houses?.name ?? null, title: a.title, date: a.log_date }))
+      };
+    },
+
     async deadSinceStart(flockId) {
       const rows = check(await db.from('daily_logs').select('dead').eq('flock_id', flockId), 'dead since start');
       return (rows ?? []).reduce((s, r) => s + (r.dead ?? 0), 0);

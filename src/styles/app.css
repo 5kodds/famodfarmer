@@ -304,3 +304,5 @@ a.ff-chip { text-decoration: none; }
   letter-spacing: var(--ods-text-data-sm-letter-spacing);
   font-variant-numeric: tabular-nums;
 }
+
+.ff-figures__note { margin: var(--ods-space-0-5) 0 0; color: var(--ods-color-text-muted); font-size: var(--ods-text-body-sm-font-size); }
