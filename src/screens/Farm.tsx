@@ -377,6 +377,9 @@ function HouseSheet({ d, online, apply, onClose, onSaved, house }: SheetProps & 
             </div>
           )}
         </Field>
+        {house && !canRemove && (
+          <p className="ff-row__meta">This pen has logs, so it can't be removed. You can rename it, or mark its flock as gone below.</p>
+        )}
 
         <fieldset className="ff-fieldset">
           <legend className="ff-fieldset__legend">
