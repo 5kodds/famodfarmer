@@ -8,13 +8,13 @@ No interview notes, farm names or phone numbers go in this file. It is a public 
 |---|---|---|---|
 | 1 | Who sends the daily numbers? | A farm hand, on their own phone, by WhatsApp voice note in the evening. | Bot, daily-jobs |
 | 2 | What time do they finish for the day? | 6 pm farm time. Owners can change it per farm. | `farms.reminder_time` |
-| 3 | How many houses, and how are they named? | 2 to 10 houses per farm, called "House 1", "Pen A" and so on. One flock per house at a time. | `houses`, `matchHouse()` |
+| 3 | How many pens, and how are they named? | 2 to 10 pens per farm, called "Pen 1", "Pen A" and so on. Farmers say "pen", so the bot and app say "pen" (the code and database still say `houses`); "house" said by a farm hand still matches. One flock per pen at a time. | `houses`, `matchHouse()` |
 | 4 | Which birds? | Layers and broilers, both. Layers report eggs; broilers don't. | `flocks.kind` |
 | 5 | How is feed counted? | In bags, 25 kg each, unless the owner changes the bag size. | `farms.feed_bag_kg` |
 | 6 | How are eggs counted? | In crates of 30, or single eggs. Stored as single eggs. | Reader prompt |
 | 7 | Language? | English or Nigerian Pidgin, mixed with Yoruba, Hausa or Igbo words. The bot answers in the language it was spoken to in. | `bot_lang` |
 | 8 | Who sees the dashboard? | The owner and one manager. Farm hands use WhatsApp only, though they can sign in to see their farm. | Roles |
-| 9 | Who can change the farm set-up? | Owners change anything. Managers change the farm, houses, flocks and farm hands, but not owners or other managers. Nobody changes their own role or phone. | `save_member()` and friends |
+| 9 | Who can change the farm set-up? | Owners change anything. Managers change the farm, pens, flocks and farm hands, but not owners or other managers. Nobody changes their own role or phone. | `save_member()` and friends |
 | 10 | What counts as worrying? | Deaths at twice the 7-day average (and 3+ birds above it), or 0.5% of the flock in a day; feed under 80% of normal; eggs under 90% of normal. | `ALERT_RULES` |
 | 11 | When is a log "missed"? | No log 2 hours after the reminder. | `MISSED_LOG_DELAY_HOURS` |
 | 12 | Who gets alerts? | Owners and managers, on WhatsApp and in the app. Each person can switch alerts and reminders off. | `farm_members.gets_alerts`, `gets_reminders` |

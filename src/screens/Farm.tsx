@@ -13,7 +13,7 @@ import type { Dashboard, FlockRow, HouseRow, MemberRow, Role } from '../lib/type
 const ROLE: Record<Role, string> = { owner: 'Owner', manager: 'Manager', hand: 'Farm hand' };
 const ROLE_HINT: Record<Role, string> = {
   owner: 'Sees everything and changes anything.',
-  manager: 'Sees everything, sets up houses and farm hands.',
+  manager: 'Sees everything, sets up pens and farm hands.',
   hand: 'Sends the daily log on WhatsApp.'
 };
 
@@ -48,16 +48,16 @@ export function Farm({ d, online, apply, onSaved, onSignOut }: {
       <p className="ods-visually-hidden" role="status">{status}</p>
 
       <section className="ods-card ff-list" data-size="sm" aria-labelledby="houses-h">
-        <CardHead id="houses-h" title="Houses">
+        <CardHead id="houses-h" title="Pens">
           {manage && (
             <button className="ods-button" data-variant="secondary" data-size="sm" type="button"
               onClick={() => setEditing({ kind: 'house', houseId: null })}>
-              <span className="ods-button__label">Add house</span>
+              <span className="ods-button__label">Add pen</span>
             </button>
           )}
         </CardHead>
         {d.houses.length === 0 ? (
-          <p className="ff-row__meta">No houses yet. Add one for each house or pen you log separately.</p>
+          <p className="ff-row__meta">No pens yet. Add one for each pen you log separately.</p>
         ) : (
           <ul className="ff-rows">
             {d.houses.map((h) => {
@@ -120,7 +120,7 @@ export function Farm({ d, online, apply, onSaved, onSignOut }: {
         </CardHead>
         <ol className="ff-steps">
           <li>At {d.farm.reminderTime} each day, farm hands get a WhatsApp reminder.</li>
-          <li>They send one voice note: house, deaths, feed and eggs. English or Pidgin.</li>
+          <li>They send one voice note: pen, deaths, feed and eggs. English or Pidgin.</li>
           <li>FamodFarmer reads it back. They reply 1 to save or 2 to fix it.</li>
           <li>If a number looks wrong, you get an alert here and on WhatsApp.</li>
         </ol>
@@ -359,17 +359,17 @@ function HouseSheet({ d, online, apply, onClose, onSaved, house }: SheetProps & 
   const canRemove = !!house && !houseHasLogs(d, house.id);
 
   return (
-    <Sheet open title={house ? house.name : 'Add a house'} onClose={onClose} onSubmit={submit} busy={s.busy}
-      description={house ? undefined : 'One for each house or pen your farm hands report on separately.'}
+    <Sheet open title={house ? house.name : 'Add a pen'} onClose={onClose} onSubmit={submit} busy={s.busy}
+      description={house ? undefined : 'One for each pen your farm hands report on separately.'}
       footer={<SaveFooter busy={s.busy} onClose={onClose} extra={canRemove ? (
         <button className="ods-button ff-footer-start" data-variant={confirmRemove ? 'danger' : 'ghost'} type="button"
           onClick={remove} disabled={s.busy}>
-          <span className="ods-button__label">{confirmRemove ? `Yes, remove ${house!.name}` : 'Remove house'}</span>
+          <span className="ods-button__label">{confirmRemove ? `Yes, remove ${house!.name}` : 'Remove pen'}</span>
         </button>
       ) : undefined} />}>
       <div className="ff-form" ref={s.formRef}>
         <Problem error={s.error} online={online} />
-        <Field id="house-name" label="Name" hint='What farm hands call it on WhatsApp, like "House 2" or "Pen A".' error={s.problems.name}>
+        <Field id="house-name" label="Name" hint='What farm hands call it on WhatsApp, like "Pen 2" or "Pen A".' error={s.problems.name}>
           {(desc, inv) => (
             <div className="ods-input">
               <input id="house-name" data-field="name" value={name} aria-describedby={desc} aria-invalid={inv}
@@ -380,12 +380,12 @@ function HouseSheet({ d, online, apply, onClose, onSaved, house }: SheetProps & 
 
         <fieldset className="ff-fieldset">
           <legend className="ff-fieldset__legend">
-            {mode === 'new' ? (flock ? 'New flock' : 'Birds in this house') : mode === 'close' ? 'Flock' : 'Birds in this house'}
+            {mode === 'new' ? (flock ? 'New flock' : 'Birds in this pen') : mode === 'close' ? 'Flock' : 'Birds in this pen'}
           </legend>
 
           {mode === 'none' && (
             <>
-              <p className="ff-row__meta">This house is empty.</p>
+              <p className="ff-row__meta">This pen is empty.</p>
               <div className="ff-actions">
                 <button className="ods-button" data-variant="secondary" data-size="sm" type="button" onClick={startNew}>
                   <span className="ods-button__label">Add a flock</span>
@@ -399,7 +399,7 @@ function HouseSheet({ d, online, apply, onClose, onSaved, house }: SheetProps & 
               <div className="ods-alert" data-variant="info">
                 <div className="ods-alert__content">
                   <p className="ods-alert__body">
-                    The {flock.kind === 'layer' ? 'layers' : 'broilers'} from {shortDate(flock.startDate)} will be marked as gone and the house as empty. Their logs stay.
+                    The {flock.kind === 'layer' ? 'layers' : 'broilers'} from {shortDate(flock.startDate)} will be marked as gone and the pen as empty. Their logs stay.
                   </p>
                 </div>
               </div>
@@ -455,7 +455,7 @@ function HouseSheet({ d, online, apply, onClose, onSaved, house }: SheetProps & 
                     <span className="ods-button__label">New flock</span>
                   </button>
                   <button className="ods-button" data-variant="ghost" data-size="sm" type="button" onClick={() => setMode('close')}>
-                    <span className="ods-button__label">House is empty now</span>
+                    <span className="ods-button__label">Pen is empty now</span>
                   </button>
                 </div>
               )}

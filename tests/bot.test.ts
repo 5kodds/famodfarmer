@@ -139,7 +139,7 @@ describe('WhatsApp conversation', () => {
 
   it('asks which house when it cannot tell', async () => {
     await handleInbound({ phone: HAND, kind: 'text', text: 'House 9, 2 dead' }, deps);
-    expect(last().text).toBe('Which house is "House 9"? Your houses are House 1, House 2. Please send it again with the house name.');
+    expect(last().text).toBe('Which pen is "House 9"? Your pens are House 1, House 2. Please send it again with the pen name.');
     expect(farm.pendings).toHaveLength(0);
   });
 

@@ -26,6 +26,6 @@ describe('logs waiting on the phone', () => {
   });
 
   it('leave out logs the server refused', () => {
-    expect(withQueued(d, [q({ error: 'This house was removed.' })], null)).toBe(d);
+    expect(withQueued(d, [q({ error: 'This pen was removed.' })], null)).toBe(d);
   });
 });

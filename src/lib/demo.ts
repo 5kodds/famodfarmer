@@ -24,9 +24,9 @@ export function demoDashboard(now = new Date()): Dashboard {
   const today = farmDate(now, TZ);
   const r = rng(42);
   const houses = [
-    { id: 'h1', name: 'House 1', sort: 1 },
-    { id: 'h2', name: 'House 2', sort: 2 },
-    { id: 'h3', name: 'House 3', sort: 3 }
+    { id: 'h1', name: 'Pen 1', sort: 1 },
+    { id: 'h2', name: 'Pen 2', sort: 2 },
+    { id: 'h3', name: 'Pen 3', sort: 3 }
   ];
   const flocks = [
     { id: 'f1', houseId: 'h1', kind: 'broiler' as const, breed: 'Cobb 500', startDate: addDays(today, -24), birdsStart: 1500 },
@@ -70,13 +70,13 @@ export function demoDashboard(now = new Date()): Dashboard {
   const alerts: AlertRow[] = [
     {
       id: 'a1', houseId: 'h2', kind: 'mortality_high', severity: 'danger',
-      title: 'Mortality is up in House 2',
+      title: 'Mortality is up in Pen 2',
       body: '5 dead today. The 7-day average is 1. Check the birds and call your vet today.',
       date: today, status: 'open', handledNote: null, createdAt: `${today}T17:03:00Z`
     },
     {
       id: 'a2', houseId: 'h3', kind: 'feed_drop', severity: 'warning',
-      title: 'Feed eaten is down in House 3',
+      title: 'Feed eaten is down in Pen 3',
       body: '75 kg today against a 7-day average of 115 kg. Birds eating less can be an early sign of trouble. Check feeders, water and the birds.',
       date: addDays(today, -3), status: 'handled', handledNote: 'A feeder line was blocked. Fixed the same evening.',
       createdAt: `${addDays(today, -3)}T17:10:00Z`
@@ -84,7 +84,7 @@ export function demoDashboard(now = new Date()): Dashboard {
     {
       id: 'a3', houseId: 'h1', kind: 'vaccination_due', severity: 'info',
       title: 'Gumboro booster due tomorrow',
-      body: 'House 1: Gumboro booster is due tomorrow. Make sure the vaccine and the team are ready.',
+      body: 'Pen 1: Gumboro booster is due tomorrow. Make sure the vaccine and the team are ready.',
       date: today, status: 'open', handledNote: null, createdAt: `${today}T17:00:00Z`
     }
   ];

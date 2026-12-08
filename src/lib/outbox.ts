@@ -47,7 +47,7 @@ export function dropLog(clientId: string) {
 
 const REASON: Record<string, string> = {
   not_allowed: "You're not on this farm any more. Ask the owner.",
-  not_found: 'This house was removed.'
+  not_found: 'This pen was removed.'
 };
 
 let flushing: Promise<number> | null = null;

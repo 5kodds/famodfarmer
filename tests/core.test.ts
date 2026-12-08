@@ -25,6 +25,13 @@ describe('matchHouse', () => {
     expect(matchHouse(label, houses)?.id).toBe(id);
   });
 
+  it('matches "house" said for a pen, and "pen two" in Pidgin', () => {
+    const pens = [{ id: 'p1', name: 'Pen 1' }, { id: 'p2', name: 'Pen 2' }];
+    expect(matchHouse('house 2', pens)?.id).toBe('p2');
+    expect(matchHouse('pen two', pens)?.id).toBe('p2');
+    expect(matchHouse('Pen 1', pens)?.id).toBe('p1');
+  });
+
   it('does not let "1" match "House 10"', () => {
     expect(matchHouse('1', [{ id: 'h10', name: 'House 10' }])).toBeNull();
   });

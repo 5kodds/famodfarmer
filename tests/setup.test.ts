@@ -53,8 +53,8 @@ describe('who can change what', () => {
 
 describe('checks before saving', () => {
   it('refuses a duplicate house name, whatever the case', () => {
-    expect(check({ type: 'house', houseId: null, name: 'house 1' }, d).name).toBe('There is already a house with that name.');
-    expect(check({ type: 'house', houseId: null, name: 'House 9' }, d)).toEqual({});
+    expect(check({ type: 'house', houseId: null, name: 'pen 1' }, d).name).toBe('There is already a pen with that name.');
+    expect(check({ type: 'house', houseId: null, name: 'Pen 9' }, d)).toEqual({});
   });
 
   it('lets a house keep its own name when renamed to the same thing', () => {
@@ -118,7 +118,7 @@ describe('the sample farm changes on the phone only', () => {
 
 describe('database errors in plain words', () => {
   it('turns codes into sentences', () => {
-    expect(errorText(new Error('house_has_logs'))).toBe("This house has logs, so it can't be removed. Rename it instead.");
+    expect(errorText(new Error('house_has_logs'))).toBe("This pen has logs, so it can't be removed. Rename it instead.");
     expect(errorText({ message: 'phone_taken' })).toBe('This number is already on the farm.');
     expect(errorText(new Error('TypeError: Failed to fetch'))).toContain('Check your signal');
     expect(errorText(new Error('weird'))).toBe('Something went wrong. Try again in a minute.');

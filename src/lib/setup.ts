@@ -69,10 +69,10 @@ export function check(c: Change, d: Dashboard, now = today()): Problems {
       break;
     case 'house': {
       const name = c.name.trim();
-      if (!name) p.name = 'Enter a name, like House 4.';
+      if (!name) p.name = 'Enter a name, like Pen 4.';
       else if (name.length > 40) p.name = 'Keep the name under 40 characters.';
       else if (d.houses.some((h) => h.id !== c.houseId && h.name.toLowerCase() === name.toLowerCase())) {
-        p.name = 'There is already a house with that name.';
+        p.name = 'There is already a pen with that name.';
       }
       break;
     }
@@ -104,9 +104,9 @@ const ERRORS: Record<string, string> = {
   not_found: 'Someone else changed or removed that. Close this and try again.',
   farm_name_invalid: 'Enter the farm name.',
   bag_size_invalid: 'Enter the bag size in kg, between 1 and 100.',
-  house_name_invalid: 'Enter a house name under 40 characters.',
-  house_name_taken: 'There is already a house with that name.',
-  house_has_logs: "This house has logs, so it can't be removed. Rename it instead.",
+  house_name_invalid: 'Enter a pen name under 40 characters.',
+  house_name_taken: 'There is already a pen with that name.',
+  house_has_logs: "This pen has logs, so it can't be removed. Rename it instead.",
   birds_invalid: 'Enter how many birds went in, as a whole number.',
   start_date_invalid: 'Check the start date.',
   name_invalid: "Enter the person's name.",

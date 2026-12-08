@@ -58,18 +58,18 @@ export function askHouse(lang: Lang, houseNames: string[], label: string | null)
   const list = houseNames.join(', ');
   if (lang === 'pcm') {
     return label
-      ? `Which house be "${label}"? Your houses na ${list}. Send am again with the house name.`
-      : `Which house be this? Your houses na ${list}. Send am again with the house name.`;
+      ? `Which pen be "${label}"? Your pens na ${list}. Send am again with the pen name.`
+      : `Which pen be this? Your pens na ${list}. Send am again with the pen name.`;
   }
   return label
-    ? `Which house is "${label}"? Your houses are ${list}. Please send it again with the house name.`
-    : `Which house is this for? Your houses are ${list}. Please send it again with the house name.`;
+    ? `Which pen is "${label}"? Your pens are ${list}. Please send it again with the pen name.`
+    : `Which pen is this for? Your pens are ${list}. Please send it again with the pen name.`;
 }
 
 export function nothingFound(lang: Lang): string {
   return lang === 'pcm'
-    ? 'I no see any number. Tell me the house, how many die, feed and eggs. Example: "House 2, 5 die, 4 bags feed, 310 eggs."'
-    : 'I couldn\'t find any numbers. Say the house, deaths, feed and eggs. Example: "House 2, 5 dead, 4 bags feed, 310 eggs."';
+    ? 'I no see any number. Tell me the pen, how many die, feed and eggs. Example: "Pen 2, 5 die, 4 bags feed, 310 eggs."'
+    : 'I couldn\'t find any numbers. Say the pen, deaths, feed and eggs. Example: "Pen 2, 5 dead, 4 bags feed, 310 eggs."';
 }
 
 export function couldNotHear(lang: Lang): string {
@@ -91,14 +91,14 @@ export function unknownNumber(): string {
 export function reminder(lang: Lang, name: string | null): string {
   const who = name ? ` ${name}` : '';
   return lang === 'pcm'
-    ? `Good evening${who} 👋 Time to log today. Send one voice note: house, how many die, feed and eggs.`
-    : `Good evening${who} 👋 Time to log today. Send one voice note: house, deaths, feed and eggs.`;
+    ? `Good evening${who} 👋 Time to log today. Send one voice note: pen, how many die, feed and eggs.`
+    : `Good evening${who} 👋 Time to log today. Send one voice note: pen, deaths, feed and eggs.`;
 }
 
 export function help(lang: Lang): string {
   return lang === 'pcm'
-    ? 'Send one voice note every evening: house, how many die, feed and eggs. I go read am back make you confirm.'
-    : 'Send one voice note each evening: house, deaths, feed and eggs. I\'ll read it back for you to confirm.';
+    ? 'Send one voice note every evening: pen, how many die, feed and eggs. I go read am back make you confirm.'
+    : 'Send one voice note each evening: pen, deaths, feed and eggs. I\'ll read it back for you to confirm.';
 }
 
 export function deletionReceived(lang: Lang): string {

@@ -49,7 +49,7 @@ export function Home({ d }: { d: Dashboard }) {
       <PageTitle
         lead="Your flock,"
         strong="today"
-        meta={`${shortDate(day, d.farm.timezone)} · ${active.length} ${active.length === 1 ? 'house' : 'houses'} · ${fmt(birds)} birds`}
+        meta={`${shortDate(day, d.farm.timezone)} · ${active.length} ${active.length === 1 ? 'pen' : 'pens'} · ${fmt(birds)} birds`}
       />
 
       <div className="ff-actions">
@@ -105,12 +105,12 @@ export function Home({ d }: { d: Dashboard }) {
           spoken={`Feed per ${feedKind} today, ${fmt(feed.today)} grams${feed.avg7 !== null ? `, against a 7-day average of ${fmt(feed.avg7)} grams` : ''}.`}
         />
         <StatTile
-          label="Houses logged"
+          label="Pens logged"
           value={String(logged.length)}
           unit={`of ${active.length}`}
           sentiment={late.length ? 'warning' : logged.length === active.length ? 'positive' : 'neutral'}
           delta={late.length ? `${late.join(', ')} not yet` : logged.length === active.length ? 'All logged' : null}
-          spoken={`${logged.length} of ${active.length} houses logged today${late.length ? `. Still waiting for ${late.join(', ')}` : ''}.`}
+          spoken={`${logged.length} of ${active.length} pens logged today${late.length ? `. Still waiting for ${late.join(', ')}` : ''}.`}
         />
       </div>
 
@@ -124,7 +124,7 @@ export function Home({ d }: { d: Dashboard }) {
                 <span className="ff-row__meta">
                   {log
                     ? `${log.loggedBy ?? 'Logged'} · ${SOURCE_LABEL[log.source]} · ${clock(log.updatedAt, d.farm.timezone)}`
-                    : state === 'empty' ? 'No flock in this house' : `No log yet · reminder at ${d.farm.reminderTime}`}
+                    : state === 'empty' ? 'No flock in this pen' : `No log yet · reminder at ${d.farm.reminderTime}`}
                 </span>
               </div>
               <span className="ods-badge" data-variant={STATE_BADGE[state].variant}>{STATE_BADGE[state].word}</span>

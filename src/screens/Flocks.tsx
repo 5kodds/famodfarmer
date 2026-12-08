@@ -15,7 +15,7 @@ export function Flocks({ d }: { d: Dashboard }) {
       {flocks.length === 0 && (
         <div className="ods-empty-state">
           <h2 className="ods-empty-state__title">No active flocks</h2>
-          <p className="ods-empty-state__body">Flocks appear here once they are added to a house.</p>
+          <p className="ods-empty-state__body">Flocks appear here once they are added to a pen.</p>
         </div>
       )}
       {flocks.map(({ house, flock }) => (

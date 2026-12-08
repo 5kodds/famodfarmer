@@ -93,8 +93,8 @@ export function Log({ d, online, queued, onQueue }: {
       <>
         <PageTitle lead="Log" strong="today" />
         <div className="ods-empty-state">
-          <h2 className="ods-empty-state__title">No houses with birds yet</h2>
-          <p className="ods-empty-state__body">Add a flock to a house on the Farm page, then log its numbers here.</p>
+          <h2 className="ods-empty-state__title">No pens with birds yet</h2>
+          <p className="ods-empty-state__body">Add a flock to a pen on the Farm page, then log its numbers here.</p>
         </div>
       </>
     );
@@ -113,7 +113,7 @@ export function Log({ d, online, queued, onQueue }: {
             {queued.map((q) => (
               <li className="ff-row" key={q.clientId}>
                 <div className="ff-row__text">
-                  <span className="ff-row__title">{d.houses.find((h) => h.id === q.houseId)?.name ?? 'House'} · {shortDate(q.date, d.farm.timezone)}</span>
+                  <span className="ff-row__title">{d.houses.find((h) => h.id === q.houseId)?.name ?? 'Pen'} · {shortDate(q.date, d.farm.timezone)}</span>
                   <span className="ff-row__meta">{describe(q)}</span>
                   {q.error && <span className="ff-row__meta ff-row__error">{q.error}</span>}
                 </div>
@@ -139,7 +139,7 @@ export function Log({ d, online, queued, onQueue }: {
           </div>
         )}
 
-        <Field id="log-house" label="House" error={problems.house}>
+        <Field id="log-house" label="Pen" error={problems.house}>
           {(desc, inv) => (
             <div className="ods-select">
               <select id="log-house" data-field="house" value={houseId} aria-describedby={desc} aria-invalid={inv}

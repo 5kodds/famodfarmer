@@ -18,7 +18,7 @@ export function Alerts({ d, onHandle }: { d: Dashboard; onHandle: (id: string, n
       {open.length === 0 && (
         <div className="ods-empty-state">
           <h2 className="ods-empty-state__title">All clear</h2>
-          <p className="ods-empty-state__body">When numbers in a house look wrong, the alert shows here and on WhatsApp.</p>
+          <p className="ods-empty-state__body">When numbers in a pen look wrong, the alert shows here and on WhatsApp.</p>
         </div>
       )}
       {open.map((a) => (

@@ -93,7 +93,7 @@ export function weeklySummary(houses: SummaryHouse[], logs: SummaryLog[], weekEn
   // Line 2: where to look.
   const details: string[] = [];
   const worst = [...now.deadByHouse.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
-  const name = (id: string) => houses.find((h) => h.id === id)?.name ?? 'a house';
+  const name = (id: string) => houses.find((h) => h.id === id)?.name ?? 'a pen';
   if (worst && houses.length > 1) details.push(`Most deaths: ${name(worst[0])} (${fmt(worst[1])}).`);
   const expected = houses.length * 7;
   const logged = houses.reduce((s, h) => s + Math.min(now.daysByHouse.get(h.id) ?? 0, 7), 0);
