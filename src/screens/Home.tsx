@@ -59,7 +59,7 @@ export function Home({ d }: { d: Dashboard }) {
             <span className="ods-button__label">Log today on WhatsApp</span>
           </a>
         ) : (
-          <Link className="ods-button" data-size="lg" data-width="full" to="/farm#logging">
+          <Link className="ods-button" data-size="lg" data-width="full" to="/log">
             <Icon name="log" className="ods-button__icon" />
             <span className="ods-button__label">Log today</span>
           </Link>
