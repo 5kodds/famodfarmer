@@ -98,8 +98,8 @@ export function reminder(lang: Lang, name: string | null): string {
 
 export function help(lang: Lang): string {
   return lang === 'pcm'
-    ? 'Send one voice note every evening: pen, how many die, feed and eggs. I go read am back make you confirm.'
-    : 'Send one voice note each evening: pen, deaths, feed and eggs. I\'ll read it back for you to confirm.';
+    ? 'Na FamodFarmer be this. Every evening I go remind you to send one voice note: pen, how many die, feed and eggs. I go read am back make you confirm.'
+    : 'This is FamodFarmer. Each evening I\'ll remind you to send one voice note: pen, deaths, feed and eggs. I\'ll read it back for you to confirm.';
 }
 
 export function deletionReceived(lang: Lang): string {

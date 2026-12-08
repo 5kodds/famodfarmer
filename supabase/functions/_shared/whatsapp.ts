@@ -59,13 +59,21 @@ function inboundOf(m: WaMessage): Inbound {
   return { phone, kind: 'other' };
 }
 
-async function post(body: Record<string, unknown>): Promise<{ id: string | null; code: number | null }> {
+/** Error 131056: too many messages to the same person too fast (about 1 every 6 s, bursts allowed). */
+const PAIR_RATE_LIMIT = 131056;
+
+async function post(body: Record<string, unknown>, attempt = 0): Promise<{ id: string | null; code: number | null }> {
   const res = await fetch(`${API}/${phoneNumberId()}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', ...body })
   });
   const json = await res.json().catch(() => ({}));
+  // Meta's advice: retry after 4^x seconds (1 s, then 4 s).
+  if (!res.ok && json?.error?.code === PAIR_RATE_LIMIT && attempt < 2) {
+    await new Promise((r) => setTimeout(r, 4 ** attempt * 1000));
+    return post(body, attempt + 1);
+  }
   if (!res.ok) {
     console.error('WhatsApp send failed', res.status, JSON.stringify(json));
     return { id: null, code: json?.error?.code ?? null };

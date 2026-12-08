@@ -180,7 +180,7 @@ describe('WhatsApp conversation', () => {
 
   it('answers a greeting with how to log, and "1" with nothing pending the same way', async () => {
     await handleInbound({ phone: HAND, kind: 'text', text: 'Good evening' }, deps);
-    expect(last().text).toContain('Send one voice note each evening');
+    expect(last().text).toContain('This is FamodFarmer. Each evening I\'ll remind you to send one voice note');
     await handleInbound({ phone: HAND, kind: 'text', text: '1' }, deps);
     expect(farm.logs).toHaveLength(0);
   });
