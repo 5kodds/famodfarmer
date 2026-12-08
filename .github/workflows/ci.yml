@@ -37,7 +37,7 @@ jobs:
           version: latest
       - name: Deploy edge functions
         if: env.SUPABASE_ACCESS_TOKEN != ''
-        run: supabase functions deploy --project-ref tanbghqwvkjwgrcgawlx
+        run: supabase functions deploy --remote tanbghqwvkjwgrcgawlx --yes
       - name: Skip (no access token yet)
         if: env.SUPABASE_ACCESS_TOKEN == ''
         run: echo "Add the SUPABASE_ACCESS_TOKEN repository secret to deploy the functions automatically."
