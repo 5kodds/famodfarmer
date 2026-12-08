@@ -246,3 +246,8 @@ body {
 .ff-inline-radios { flex-direction: row; flex-wrap: wrap; gap: var(--ods-space-5); }
 .ff-row__error { color: var(--ods-color-status-danger-fg); }
 a.ff-chip { text-decoration: none; }
+
+/* Sample-farm note under the top bar, so nobody mistakes the sample for their own farm. */
+.ff-demo-note {
+  margin-block-end: var(--ods-space-4);
+}

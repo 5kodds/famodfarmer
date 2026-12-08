@@ -20,3 +20,13 @@ function demoMode(): boolean {
   }
 }
 export const DEMO = demoMode();
+
+/** Leaves the sample farm: forgets it for this visit and opens the real app (sign-in if needed). */
+export function leaveDemo(): void {
+  try {
+    sessionStorage.removeItem('ff-demo');
+  } catch {
+    /* storage blocked: the plain address below is enough */
+  }
+  location.href = import.meta.env.BASE_URL;
+}

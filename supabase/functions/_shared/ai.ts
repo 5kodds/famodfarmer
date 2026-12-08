@@ -1,6 +1,8 @@
 // Speech to text and reading the numbers. Both sit behind the Reader interface, so either can be swapped.
-// With GEMINI_API_KEY or GCP_SERVICE_ACCOUNT_JSON set, Gemini does both jobs; otherwise OpenAI-compatible
-// speech to text plus Claude.
+//  - Hearing voice notes: Gemini when GEMINI_API_KEY or GCP_SERVICE_ACCOUNT_JSON is set (Claude's API takes no
+//    audio), otherwise any OpenAI-compatible speech-to-text endpoint.
+//  - Reading the numbers: Claude when ANTHROPIC_API_KEY is set, otherwise Gemini. If Claude fails (no credit,
+//    an outage), Gemini reads them instead, so a farm hand never waits on one provider.
 import type { Reader } from './core/bot.ts';
 import { LOG_TOOL, normaliseParse, systemPrompt } from './core/parse.ts';
 import { geminiReader, hasGemini } from './gemini.ts';
@@ -48,10 +50,19 @@ async function parse(text: string, houseNames: string[], today: string) {
   return normaliseParse(call?.input);
 }
 
-const otherReader: Reader = { transcribe, parse };
+const hasClaude = () => Boolean(Deno.env.get('ANTHROPIC_API_KEY')?.trim());
 
 /** Picks the provider at call time, so changing secrets needs no redeploy. */
 export const aiReader: Reader = {
-  transcribe: (audio, mime) => (hasGemini() ? geminiReader : otherReader).transcribe(audio, mime),
-  parse: (text, houses, today) => (hasGemini() ? geminiReader : otherReader).parse(text, houses, today)
+  transcribe: (audio, mime) => (hasGemini() ? geminiReader.transcribe(audio, mime) : transcribe(audio, mime)),
+  parse: async (text, houses, today) => {
+    if (!hasClaude()) return geminiReader.parse(text, houses, today);
+    try {
+      return await parse(text, houses, today);
+    } catch (e) {
+      if (!hasGemini()) throw e;
+      console.error('Claude could not read the log, using Gemini instead:', e instanceof Error ? e.message : e);
+      return geminiReader.parse(text, houses, today);
+    }
+  }
 };

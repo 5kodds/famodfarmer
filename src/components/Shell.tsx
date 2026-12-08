@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Icon, Mark, type IconName } from './Icon.tsx';
 import { clock } from '../lib/stats.ts';
 import type { Dashboard } from '../lib/types.ts';
+import { leaveDemo, supabase } from '../lib/supabase.ts';
 
 const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Home', icon: 'home' },
@@ -38,6 +39,19 @@ export function Shell({ d, online, waiting = 0, children }: { d: Dashboard; onli
             <span className="ff-topbar__farm">{d.farm.name}</span>
             <SyncChip d={d} online={online} waiting={waiting} />
           </div>
+          {d.demo && supabase && (
+            <div className="ods-alert ff-demo-note" data-variant="info">
+              <div className="ods-alert__content">
+                <p className="ods-alert__title">This is a sample farm</p>
+                <p className="ods-alert__body">The numbers are made up, and nothing you change is saved.</p>
+                <div className="ods-alert__actions">
+                  <button className="ods-button" data-variant="secondary" data-size="sm" type="button" onClick={leaveDemo}>
+                    <span className="ods-button__label">Sign in to your farm</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           {children}
         </main>
       </div>
