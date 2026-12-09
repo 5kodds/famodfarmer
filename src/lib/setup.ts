@@ -119,6 +119,8 @@ const ERRORS: Record<string, string> = {
 
 export function errorText(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e);
+  const named = /phone_name:(.+)$/.exec(msg.split('\n')[0]);
+  if (named) return `This number is already on FamodFarmer as ${named[1].trim()}. One number, one name: use ${named[1].trim()}.`;
   const code = Object.keys(ERRORS).find((k) => msg.includes(k));
   if (code) return ERRORS[code];
   if (/fetch|network|failed to/i.test(msg)) return "We couldn't reach FamodFarmer. Check your signal and try again.";

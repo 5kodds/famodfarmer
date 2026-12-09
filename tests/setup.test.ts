@@ -121,6 +121,7 @@ describe('database errors in plain words', () => {
     expect(errorText(new Error('house_has_logs'))).toBe("This pen has logs, so it can't be removed. Rename it instead.");
     expect(errorText({ message: 'phone_taken' })).toBe('This number is already on the farm.');
     expect(errorText(new Error('TypeError: Failed to fetch'))).toContain('Check your signal');
+    expect(errorText({ message: 'phone_name:Yusuf' })).toBe('This number is already on FamodFarmer as Yusuf. One number, one name: use Yusuf.');
     expect(errorText(new Error('weird'))).toBe('Something went wrong. Try again in a minute.');
   });
 });
