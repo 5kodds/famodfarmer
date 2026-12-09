@@ -85,8 +85,16 @@ export function photoSaved(lang: Lang): string {
     : 'Photo saved ✅ Send a voice note to say what it shows.';
 }
 
+/** Where farms sign up. */
+export const APP_URL = 'https://5kodds.github.io/famodfarmer/';
+
 export function unknownNumber(): string {
-  return "👋 This number isn't on FamodFarmer yet. Ask your farm owner to add you, then send your log again.";
+  return "👋 This number isn't on FamodFarmer yet.\nWork on a farm? Ask the owner to add you.\nOwn a farm? Set it up free: " + APP_URL;
+}
+
+/** The sign-in hook's answer to a new number that hasn't messaged the bot. */
+export function messageUsFirst(): string {
+  return 'To set up a new farm, first send "hi" to FamodFarmer on WhatsApp, then ask for the code again.';
 }
 
 export function reminder(lang: Lang, name: string | null): string {

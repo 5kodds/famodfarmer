@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon.tsx';
 import { PageTitle } from '../components/Shell.tsx';
 import { StatTile, type Sentiment } from '../components/StatTile.tsx';
-import { BOT_NUMBER } from '../lib/supabase.ts';
 import {
   birdsAlive, clock, endOfYesterday, farmTrend, feedPerBird, fmt, housesToday, shortDate, SOURCE_LABEL, today, type HouseState
 } from '../lib/stats.ts';
@@ -54,7 +53,6 @@ export function Home({ d }: { d: Dashboard }) {
   const feedSentiment: Sentiment =
     feed.today === null || feed.avg7 === null ? 'neutral' : feed.today < feed.avg7 * 0.85 ? 'warning' : 'positive';
 
-  const logHref = BOT_NUMBER ? `https://wa.me/${BOT_NUMBER}` : null;
   const late = active.filter((h) => h.state === 'late').map((h) => h.house.name);
 
   return (
@@ -75,17 +73,10 @@ export function Home({ d }: { d: Dashboard }) {
       </div>
 
       <div className="ff-actions">
-        {logHref ? (
-          <a className="ods-button" data-size="lg" data-width="full" href={logHref} target="_blank" rel="noreferrer">
-            <Icon name="log" className="ods-button__icon" />
-            <span className="ods-button__label">Log today on WhatsApp</span>
-          </a>
-        ) : (
-          <Link className="ods-button" data-size="lg" data-width="full" to="/log">
-            <Icon name="log" className="ods-button__icon" />
-            <span className="ods-button__label">Log today</span>
-          </Link>
-        )}
+        <Link className="ods-button" data-size="lg" data-width="full" to="/log">
+          <Icon name="log" className="ods-button__icon" />
+          <span className="ods-button__label">Log today</span>
+        </Link>
       </div>
 
       {topAlert && (

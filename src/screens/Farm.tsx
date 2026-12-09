@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Icon } from '../components/Icon.tsx';
 import { Field, Sheet } from '../components/Sheet.tsx';
+import { Feedback } from '../components/Feedback.tsx';
 import { PageTitle } from '../components/Shell.tsx';
 import { BOT_NUMBER } from '../lib/supabase.ts';
 import { birdsAlive, fmt, shortDate } from '../lib/stats.ts';
@@ -131,6 +132,8 @@ export function Farm({ d, online, apply, onSaved, onSignOut }: {
           </p>
         )}
       </section>
+
+      <Feedback demo={d.demo} screen="farm" />
 
       {!d.demo && (
         <div className="ff-actions">

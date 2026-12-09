@@ -13,6 +13,7 @@ import type { Dashboard } from './lib/types.ts';
 import { Alerts } from './screens/Alerts.tsx';
 import { Farm } from './screens/Farm.tsx';
 import { Records } from './screens/Records.tsx';
+import { SetupFarm } from './screens/SetupFarm.tsx';
 import { Home } from './screens/Home.tsx';
 import { SignIn } from './screens/SignIn.tsx';
 
@@ -155,21 +156,16 @@ export function App() {
       </main>
     );
   }
-  if (state.kind === 'no-farm' || state.kind === 'error') {
+  if (state.kind === 'no-farm') return <SetupFarm onDone={refresh} onSignOut={signOut} />;
+  if (state.kind === 'error') {
     return (
       <main className="ff-center" id="main">
         <div className="ods-empty-state">
-          <h1 className="ods-empty-state__title">
-            {state.kind === 'no-farm' ? "Your number isn't on a farm yet" : "We couldn't load your farm"}
-          </h1>
-          <p className="ods-empty-state__body">
-            {state.kind === 'no-farm'
-              ? 'Ask the farm owner to add your phone number, then sign in again.'
-              : 'Check your signal and try again.'}
-          </p>
+          <h1 className="ods-empty-state__title">We couldn't load your farm</h1>
+          <p className="ods-empty-state__body">Check your signal and try again.</p>
           <div className="ods-empty-state__actions">
-            <button className="ods-button" type="button" onClick={state.kind === 'no-farm' ? signOut : refresh}>
-              <span className="ods-button__label">{state.kind === 'no-farm' ? 'Sign out' : 'Try again'}</span>
+            <button className="ods-button" type="button" onClick={refresh}>
+              <span className="ods-button__label">Try again</span>
             </button>
           </div>
         </div>

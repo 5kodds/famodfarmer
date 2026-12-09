@@ -306,3 +306,20 @@ a.ff-chip { text-decoration: none; }
 }
 
 .ff-figures__note { margin: var(--ods-space-0-5) 0 0; color: var(--ods-color-text-muted); font-size: var(--ods-text-body-sm-font-size); }
+
+/* ---------- Farm sign-up ---------- */
+.ff-setup__heading {
+  margin: var(--ods-space-2) 0 0;
+  font-size: var(--ods-text-heading-sm-font-size);
+  font-weight: var(--ods-text-heading-sm-font-weight);
+}
+.ff-setup__lead { margin: 0; }
+.ff-setup__pen { display: flex; flex-direction: column; gap: var(--ods-space-3); }
+.ff-signin__new {
+  padding: var(--ods-space-4);
+  border-radius: var(--ods-radius-tile);
+  background: var(--ods-color-bg-subtle);
+  font-size: var(--ods-text-body-sm-font-size);
+}
+.ff-signin__new-title { margin: 0 0 var(--ods-space-2); font-weight: 600; }
+.ff-signin__new .ff-steps { margin: 0; }

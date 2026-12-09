@@ -29,7 +29,7 @@ jobs:
           # Public by design: the publishable key only works through row-level security.
           VITE_SUPABASE_URL: https://tanbghqwvkjwgrcgawlx.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_9q8GuxN6pbj7SrWb0ULGxQ_mAXREgsr
-          VITE_BOT_WHATSAPP_NUMBER: ${{ vars.BOT_WHATSAPP_NUMBER }}
+          VITE_BOT_WHATSAPP_NUMBER: ${{ vars.BOT_WHATSAPP_NUMBER || '2349110201191' }}
       # GitHub Pages has no rewrites: serve the app for every path, and skip Jekyll.
       - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
       - name: Publish to the gh-pages branch

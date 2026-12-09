@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Mark } from '../components/Icon.tsx';
-import { supabase } from '../lib/supabase.ts';
+import { BOT_NUMBER, supabase } from '../lib/supabase.ts';
 
 /** "08012345678", "+234 801 234 5678" or "2348012345678" → "+2348012345678". */
 export function toE164(input: string): string | null {
@@ -34,7 +34,9 @@ export function SignIn() {
     const { error } = await supabase!.auth.signInWithOtp({ phone: e164 });
     setBusy(false);
     if (error) {
-      setError("We couldn't send a code. Check it's the number your farm added on FamodFarmer, and your signal, then try again.");
+      setError(
+        "We couldn't send a code. Use the number your farm added. Setting up a new farm? Send \"hi\" to FamodFarmer on WhatsApp first, then try again."
+      );
       return;
     }
     setStep('code');
@@ -69,7 +71,7 @@ export function SignIn() {
           <form onSubmit={sendCode} noValidate>
             <div className="ods-field">
               <label className="ods-field__label" htmlFor={fieldId}>Your phone number</label>
-              <p className="ods-field__hint" id="phone-hint">The number your farm added. We'll send a code on WhatsApp.</p>
+              <p className="ods-field__hint" id="phone-hint">The number your farm added, or your own to set up a farm. We'll send a code on WhatsApp.</p>
               <div className="ods-input">
                 <input ref={phoneRef} id={fieldId} type="tel" inputMode="tel" autoComplete="tel" value={phone}
                   onChange={(e) => setPhone(e.target.value)} placeholder="0801 234 5678"
@@ -103,6 +105,19 @@ export function SignIn() {
               <span className="ods-button__label">Use another number</span>
             </button>
           </form>
+        )}
+        {step === 'phone' && (
+          <div className="ff-signin__new">
+            <p className="ff-signin__new-title">New farm?</p>
+            <ol className="ff-steps">
+              <li>
+                Send <strong>hi</strong> to FamodFarmer on WhatsApp
+                {BOT_NUMBER ? <>: <a className="ods-link" href={`https://wa.me/${BOT_NUMBER}?text=hi`}>+{BOT_NUMBER}</a></> : '.'}
+              </li>
+              <li>Enter your number here and type the code it sends you.</li>
+              <li>Add your farm and pens. Free while we test.</li>
+            </ol>
+          </div>
         )}
         <p className="ff-signin__demo"><a className="ods-link" href={`${import.meta.env.BASE_URL}?demo`}>See a sample farm</a></p>
       </div>

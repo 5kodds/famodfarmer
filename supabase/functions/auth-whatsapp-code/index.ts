@@ -1,8 +1,10 @@
 // Supabase Auth "Send SMS" hook: sends the web app sign-in code on WhatsApp instead of SMS (PRD F1).
 // Supabase Auth calls this when someone asks for a code; it's signed with the hook secret (SEND_SMS_HOOK_SECRET).
-// Only numbers already on a farm get a code, so strangers can't run up message costs.
+// Numbers on a farm get a code. A new number (someone setting up a farm) gets one only if it has messaged the bot
+// in the last 24 hours: that's their WhatsApp opt-in, the code goes as a free normal message, and strangers
+// can't run up message costs.
 // Deploy with JWT verification off: the hook signature is the check.
-import { loginCode, notOnAFarm } from '../_shared/core/messages.ts';
+import { loginCode, messageUsFirst } from '../_shared/core/messages.ts';
 import { verifyWebhook } from '../_shared/core/webhook-signature.ts';
 import { serviceClient } from '../_shared/supabase-store.ts';
 import { sendLoginCode } from '../_shared/whatsapp.ts';
@@ -35,7 +37,16 @@ Deno.serve(async (req) => {
     console.error('member lookup failed', error.message);
     return fail(500, "We couldn't send a code just now. Try again in a minute.");
   }
-  if (!member) return fail(403, notOnAFarm());
+  if (!member) {
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const { count, error: e2 } = await db.from('wa_messages').select('id', { count: 'exact', head: true })
+      .eq('phone', phone).eq('direction', 'in').gte('created_at', since);
+    if (e2) {
+      console.error('message lookup failed', e2.message);
+      return fail(500, "We couldn't send a code just now. Try again in a minute.");
+    }
+    if (!count) return fail(403, messageUsFirst());
+  }
 
   const sent = await sendLoginCode(db, phone, code, loginCode(code));
   if (!sent) return fail(502, "WhatsApp didn't accept the message. Try again in a minute.");
