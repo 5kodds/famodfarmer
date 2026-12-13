@@ -312,7 +312,7 @@ type FlockMode = 'none' | 'edit' | 'new' | 'close';
 function HouseSheet({ d, online, apply, onClose, onSaved, house }: SheetProps & { house: HouseRow | null }) {
   const flock = house ? d.flocks.find((f) => f.houseId === house.id) : undefined;
   const today = new Date().toISOString().slice(0, 10);
-  const [name, setName] = useState(house?.name ?? `House ${d.houses.length + 1}`);
+  const [name, setName] = useState(house?.name ?? `Pen ${d.houses.length + 1}`);
   const [mode, setMode] = useState<FlockMode>(flock ? 'edit' : house ? 'none' : 'new');
   const [kind, setKind] = useState<'layer' | 'broiler'>(flock?.kind ?? 'layer');
   const [breed, setBreed] = useState(flock?.breed ?? '');

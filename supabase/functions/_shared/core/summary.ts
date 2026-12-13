@@ -104,7 +104,7 @@ export function weeklySummary(houses: SummaryHouse[], logs: SummaryLog[], weekEn
       .sort((a, b) => b.missed - a.missed);
     const who = missed.length
       ? ` ${missed.slice(0, 2).map((x) => `${x.h.name} missed ${x.missed} ${x.missed === 1 ? 'day' : 'days'}`).join(', ')}.`
-      : ' Every house, every day.';
+      : ' Every pen, every day.';
     details.push(`Logs: ${logged} of ${expected}.${who}`);
   }
   const detail = details.join(' ');

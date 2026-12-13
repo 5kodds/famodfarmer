@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { PageTitle } from '../components/Shell.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { FlockList } from './Flocks.tsx';
+import { Compare } from './Compare.tsx';
 import { birdsAlive, clock, fmt, shortDate, today } from '../lib/stats.ts';
 import { loadedSince } from '../lib/data.ts';
 import {
@@ -10,17 +11,21 @@ import {
 } from '../lib/history.ts';
 import type { Dashboard, LogRow } from '../lib/types.ts';
 
-type Tab = 'logs' | 'flocks';
+type Tab = 'logs' | 'flocks' | 'compare';
+const TABS: Tab[] = ['logs', 'flocks', 'compare'];
+const TAB_LABEL: Record<Tab, string> = { logs: 'Logs', flocks: 'Flocks', compare: 'Compare' };
 
-/** Every log in one place, any month back to the first, plus each flock's trend. */
+/** Every log in one place, any month back to the first, each flock's trend, and this period against the last. */
 export function Records({ d }: { d: Dashboard }) {
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'flocks' ? 'flocks' : 'logs';
+  const asked = params.get('tab') as Tab | null;
+  const tab: Tab = asked && TABS.includes(asked) ? asked : 'logs';
   const birds = d.flocks.reduce((s, f) => s + birdsAlive(f), 0);
   const select = (t: Tab) => setParams(t === 'logs' ? {} : { tab: t }, { replace: true });
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      const next: Tab = tab === 'logs' ? 'flocks' : 'logs';
+      const step = e.key === 'ArrowRight' ? 1 : TABS.length - 1;
+      const next = TABS[(TABS.indexOf(tab) + step) % TABS.length];
       select(next);
       document.getElementById(`records-tab-${next}`)?.focus();
     }
@@ -30,16 +35,16 @@ export function Records({ d }: { d: Dashboard }) {
     <>
       <PageTitle lead="Farm" strong="records" meta={`${d.flocks.length} active ${d.flocks.length === 1 ? 'flock' : 'flocks'} · ${fmt(birds)} birds`} />
       <div className="ods-tabs" role="tablist" aria-label="Records" onKeyDown={onKey}>
-        {(['logs', 'flocks'] as Tab[]).map((t) => (
+        {TABS.map((t) => (
           <button key={t} id={`records-tab-${t}`} className="ods-tabs__tab" role="tab" type="button"
             aria-selected={tab === t} aria-controls={`records-panel-${t}`} tabIndex={tab === t ? 0 : -1}
             onClick={() => select(t)}>
-            {t === 'logs' ? 'Logs' : 'Flocks'}
+            {TAB_LABEL[t]}
           </button>
         ))}
       </div>
       <div className="ods-tabs__panel ff-panel" role="tabpanel" id={`records-panel-${tab}`} aria-labelledby={`records-tab-${tab}`} tabIndex={0}>
-        {tab === 'logs' ? <LogHistory d={d} /> : <FlockList d={d} />}
+        {tab === 'logs' ? <LogHistory d={d} /> : tab === 'flocks' ? <FlockList d={d} /> : <Compare d={d} />}
       </div>
     </>
   );

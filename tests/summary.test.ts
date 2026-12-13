@@ -47,7 +47,7 @@ describe('weekly owner summary', () => {
     const logs = days('2026-12-07', 7, () => ({ houseId: 'h1', dead: null, feedBags: null, feedKg: null, eggs: 500 }));
     const s = weeklySummary([houses[0]], logs, WEEK_END, 25);
     expect(s.text.split('\n')[0]).toBe('Week to Sun 13 Dec: 3,500 eggs.');
-    expect(s.text).toContain('Every house, every day.');
+    expect(s.text).toContain('Every pen, every day.');
   });
 
   it('says so when nothing was logged', () => {

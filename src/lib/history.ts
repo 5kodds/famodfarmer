@@ -93,3 +93,49 @@ export async function firstLogDate(farmId: string): Promise<string | null> {
     .order('log_date', { ascending: true }).limit(1);
   return data?.[0]?.log_date ?? null;
 }
+
+/** Logs from one day to another (both included), or the copy on the phone when there is no signal. */
+export async function fetchRange(farmId: string, from: string, to: string): Promise<{ logs: LogRow[]; offline: boolean }> {
+  const key = `ff-range-${farmId}-${from}-${to}`;
+  try {
+    if (!supabase) throw new Error('No backend configured');
+    const { data, error } = await supabase.from('daily_logs').select(LOG_COLUMNS)
+      .eq('farm_id', farmId).gte('log_date', from).lte('log_date', to).order('log_date', { ascending: false });
+    if (error) throw error;
+    const logs = (data ?? []).map(toLogRow);
+    try { localStorage.setItem(key, JSON.stringify(logs)); } catch { /* storage full */ }
+    return { logs, offline: false };
+  } catch (e) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) return { logs: JSON.parse(raw) as LogRow[], offline: true };
+    } catch { /* fall through */ }
+    throw e;
+  }
+}
+
+export interface PastFlock { id: string; houseId: string; kind: 'broiler' | 'layer'; startDate: string; birdsStart: number }
+
+/** The batch that was in this pen before the current one, if any. */
+export async function fetchLastBatch(farmId: string, houseId: string, before: string): Promise<PastFlock | null> {
+  const key = `ff-lastbatch-${houseId}-${before}`;
+  try {
+    if (!supabase) throw new Error('No backend configured');
+    const { data, error } = await supabase.from('flocks').select('id, house_id, kind, start_date, birds_start')
+      .eq('farm_id', farmId).eq('house_id', houseId).neq('status', 'active').lt('start_date', before)
+      .order('start_date', { ascending: false }).limit(1);
+    if (error) throw error;
+    const x = data?.[0];
+    const flock: PastFlock | null = x
+      ? { id: x.id, houseId: x.house_id, kind: x.kind, startDate: x.start_date, birdsStart: x.birds_start }
+      : null;
+    try { localStorage.setItem(key, JSON.stringify(flock)); } catch { /* storage full */ }
+    return flock;
+  } catch (e) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) return JSON.parse(raw) as PastFlock | null;
+    } catch { /* fall through */ }
+    throw e;
+  }
+}
