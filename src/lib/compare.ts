@@ -24,24 +24,18 @@ export const FIGURE_LABEL: Record<Figure, string> = {
   laying: 'Laying rate', deaths: 'Deaths', feedPerEgg: 'Feed per egg', feedPerBird: 'Feed per bird'
 };
 export const SPAN_LABEL: Record<Span, string> = {
-  week: 'This week vs last week', month: 'This month vs last month', batch: 'This batch vs last batch'
+  week: 'Last 7 days vs the 7 before', month: 'This month vs last month', batch: 'This batch vs last batch'
 };
 
 export interface Period { from: string; to: string; label: string; short: string }
 
-/** Monday of the week the date falls in (assumption 16: a week runs Monday to Sunday). */
-export function mondayOf(date: string): string {
-  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
-  return addDays(date, -((day + 6) % 7));
-}
-
-/** The current period so far, and the whole one before it. Both ends inclusive. */
+/** The current period, and the one before it. Both ends inclusive. */
 export function periods(span: 'week' | 'month', today: string): { now: Period; before: Period } {
+  // Assumption 16: the last 7 days (today included) against the 7 before, so there is always a full week to compare.
   if (span === 'week') {
-    const mon = mondayOf(today);
     return {
-      now: { from: mon, to: today, label: 'this week', short: 'This week' },
-      before: { from: addDays(mon, -7), to: addDays(mon, -1), label: 'last week', short: 'Last week' }
+      now: { from: addDays(today, -6), to: today, label: 'in the last 7 days', short: 'Last 7 days' },
+      before: { from: addDays(today, -13), to: addDays(today, -7), label: 'in the 7 days before', short: '7 days before' }
     };
   }
   const m = monthOf(today);
@@ -164,11 +158,11 @@ export function sentence(c: Comparison, pen: string, labels: { now: string; befo
   return `${what} in ${pen} ${moved} from ${b}${ofFlock} ${labels.before} to ${a} ${labels.now}.`;
 }
 
-/** Why there's nothing to compare yet, in one line. */
+/** Why there's nothing to compare yet, in one line. Takes the short labels ("7 days before", "November"). */
 export function shortfall(c: Comparison, labels: { now: string; before: string }, beforeDays: number | null): string {
   const lines: string[] = [];
   const say = (r: Reading, label: string, of: number | null) =>
-    `${label[0].toUpperCase()}${label.slice(1)} has logs on ${r.days}${of ? ` of ${of}` : ''} ${r.days === 1 && !of ? 'day' : 'days'}.`;
+    `${label}: logs on ${r.days}${of ? ` of ${of}` : ''} ${r.days === 1 && !of ? 'day' : 'days'}.`;
   if (c.before.value === null) lines.push(say(c.before, labels.before, beforeDays));
   if (c.now.value === null) lines.push(say(c.now, labels.now, null));
   return `${lines.join(' ')} Compare needs at least ${MIN_DAYS} days in each.`;

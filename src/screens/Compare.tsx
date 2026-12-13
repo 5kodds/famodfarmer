@@ -15,7 +15,8 @@ type Load =
   | { status: 'error' };
 
 const KIND = { layer: 'Layers', broiler: 'Broilers' } as const;
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const dayName = (date: string) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 
 /** Records → Compare (PRD F17): one figure for one pen, this period against the one before. */
 export function Compare({ d }: { d: Dashboard }) {
@@ -163,7 +164,7 @@ export function Compare({ d }: { d: Dashboard }) {
       {result && !('none' in result) && !result.c.change && (
         <div className="ods-empty-state">
           <h3 className="ods-empty-state__title">Not enough logs to compare</h3>
-          <p className="ods-empty-state__body">{shortfall(result.c, result.labels, result.beforeDays)}</p>
+          <p className="ods-empty-state__body">{shortfall(result.c, result.short, result.beforeDays)}</p>
           {sp === 'week' && (
             <div className="ods-empty-state__actions">
               <button className="ods-button" data-variant="secondary" type="button" onClick={() => setSpan('month')}>
@@ -226,16 +227,16 @@ function DayByDay({ c, week }: { c: Comparison; week: ReturnType<typeof periods>
       <table className="ods-table">
         <caption className="ff-compare__caption">Day by day, {FIGURE_LABEL[c.figure].toLowerCase()}</caption>
         <thead>
-          <tr><th scope="col">Day</th><th scope="col" className="ods-table__number">This week</th><th scope="col" className="ods-table__number">Last week</th></tr>
+          <tr><th scope="col">Day</th><th scope="col" className="ods-table__number">Last 7 days</th><th scope="col" className="ods-table__number">Same day, week before</th></tr>
         </thead>
         <tbody>
-          {WEEKDAYS.map((name, i) => {
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => {
             const now = addDays(week.now.from, i);
             const before = addDays(week.before.from, i);
             return (
-              <tr key={name}>
-                <th scope="row">{name}</th>
-                <td className="ods-table__number">{now > week.now.to ? '' : cell(c.now.daily, now)}</td>
+              <tr key={now}>
+                <th scope="row">{dayName(now)}</th>
+                <td className="ods-table__number">{cell(c.now.daily, now)}</td>
                 <td className="ods-table__number">{cell(c.before.daily, before)}</td>
               </tr>
             );
