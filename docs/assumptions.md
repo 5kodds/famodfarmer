@@ -21,6 +21,9 @@ No interview notes, farm names or phone numbers go in this file. It is a public 
 | 13 | Signal? | Weak or none at times. The app keeps the last copy and says when it was synced; changes to the set-up need signal. | `data.ts` cache |
 | 14 | Phones? | Low-end Android with WhatsApp. Nigerian numbers typed as 080…, or international with +. | `normalisePhone()` |
 | 15 | Exporter's suppliers | Not built yet. Waiting for the exporter to agree terms. | — |
+| 16 | What is "a week" when comparing? | Monday to Sunday. "This week" is Monday to today, so early in the week there is too little to compare and Compare offers months instead. | `mondayOf()`, `periods()` |
+| 17 | How many logs make a fair comparison? | Logs on at least 4 days in each period (each batch, for broilers). | `MIN_DAYS` |
+| 18 | What does Compare say? | One plain sentence, numbers first: "Laying rate in Pen 2 fell from 81.6% last week to 78.7% this week." No advice; alerts give the next step. Rates, not totals: laying %, deaths a day as % of the flock, feed per egg, feed per bird; broiler batches at the same age. | `sentence()`, `compare.ts` |
 
 ## When answers come back
 1. Mark each row confirmed or changed, with the date.

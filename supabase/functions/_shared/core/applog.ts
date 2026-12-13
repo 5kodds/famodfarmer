@@ -29,7 +29,7 @@ const decimal = (n: number | null, max: number) => n === null || (Number.isFinit
 /** Plain-sentence problems, keyed by field. Empty when the log can be saved. */
 export function appLogProblems(e: AppLogInput, today: string): Partial<Record<AppLogField, string>> {
   const p: Partial<Record<AppLogField, string>> = {};
-  if (!e.houseId) p.house = 'Pick the house.';
+  if (!e.houseId) p.house = 'Pick the pen.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) p.date = 'Pick the day.';
   else if (daysBetween(e.date, today) > 0) p.date = "You can't log a day that hasn't happened yet.";
   else if (daysBetween(today, e.date) > APP_LOG_MAX_DAYS_BACK) p.date = `Logs can go back ${APP_LOG_MAX_DAYS_BACK} days at most.`;
