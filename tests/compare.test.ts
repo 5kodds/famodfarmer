@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare, mondayOf, periods, read, readBatch, sentence, shortfall, show } from '../src/lib/compare.ts';
+import { compare, periods, read, readBatch, sentence, shortfall, show } from '../src/lib/compare.ts';
 import { addDays } from '../src/lib/stats.ts';
 import type { FlockRow, LogRow } from '../src/lib/types.ts';
 
@@ -12,12 +12,14 @@ const layers: FlockRow = { id: 'f2', houseId: 'p2', kind: 'layer', breed: null, 
 const TODAY = '2026-12-13'; // a Sunday
 
 describe('compare periods', () => {
-  it('weeks run Monday to Sunday', () => {
-    expect(mondayOf('2026-12-13')).toBe('2026-12-07'); // Sunday
-    expect(mondayOf('2026-12-07')).toBe('2026-12-07'); // Monday
+  it('the last 7 days against the 7 before, on any day of the week', () => {
     const p = periods('week', TODAY);
     expect(p.now).toMatchObject({ from: '2026-12-07', to: TODAY });
     expect(p.before).toMatchObject({ from: '2026-11-30', to: '2026-12-06' });
+    // A Tuesday still gets a full 7 days on each side.
+    const t = periods('week', '2026-12-15');
+    expect(t.now).toMatchObject({ from: '2026-12-09', to: '2026-12-15' });
+    expect(t.before).toMatchObject({ from: '2026-12-02', to: '2026-12-08' });
   });
 
   it('this month so far against the whole of last month, across a year end', () => {
@@ -36,7 +38,7 @@ describe('compare figures', () => {
     const c = compare('laying', 'week', read('laying', layers, logs, p.now), read('laying', layers, logs, p.before));
     expect(c.change).toMatchObject({ text: '−2.9 pts', verdict: 'worse' });
     expect(sentence(c, 'Pen 2', { now: p.now.label, before: p.before.label }))
-      .toBe('Laying rate in Pen 2 fell from 81.6% last week to 78.7% this week.');
+      .toBe('Laying rate in Pen 2 fell from 81.6% in the 7 days before to 78.7% in the last 7 days.');
   });
 
   it('counts birds as they were on each day, so losses do not lower the rate', () => {
@@ -55,8 +57,8 @@ describe('compare figures', () => {
     const p = periods('week', TODAY);
     const c = compare('laying', 'week', read('laying', layers, logs, p.now), read('laying', layers, logs, p.before));
     expect(c.change).toBeNull();
-    expect(shortfall(c, { now: p.now.label, before: p.before.label }, 7))
-      .toBe('Last week has logs on 2 of 7 days. Compare needs at least 4 days in each.');
+    expect(shortfall(c, { now: p.now.short, before: p.before.short }, 7))
+      .toBe('7 days before: logs on 2 of 7 days. Compare needs at least 4 days in each.');
   });
 
   it('0 is a real answer; a missing figure is not counted', () => {
