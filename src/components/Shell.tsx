@@ -82,7 +82,8 @@ function SyncChip({ d, online, waiting }: { d: Dashboard; online: boolean; waiti
   return online ? (
     <span className="ff-chip"><Icon name="sync" size={14} />Synced {time}</span>
   ) : (
-    <span className="ff-chip" data-offline><Icon name="offline" size={14} />Offline · {time}</span>
+    // Offline is a normal state: neutral when nothing is waiting (design system 1.1, decision D2).
+    <span className="ff-chip"><Icon name="offline" size={14} />Offline · {time}</span>
   );
 }
 
