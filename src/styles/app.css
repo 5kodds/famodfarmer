@@ -427,27 +427,50 @@ a.ff-chip { text-decoration: none; }
 /* Scene 2: the farm opens out of the centre, then the parts of the farm connect. */
 .ff-splash__scene--farm {
   z-index: 2;
-  background: linear-gradient(170deg, var(--ods-color-leaf-600), var(--ff-brand-deep));
+  background: linear-gradient(170deg, var(--ods-color-leaf-600) 0%, var(--ff-brand-deep) 60%);
   animation:
     ff-splash-reveal 0.6s var(--ff-ease-in-out) 0.9s both,
     ff-splash-out 0.35s ease-in 2s forwards;
 }
-.ff-splash__photo {
+/* The photo keeps its own shape and fills the top of the screen; lines and points are laid out
+   on it, so they stay on the same parts of the farm on any phone. */
+.ff-splash__stage {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  block-size: max(72%, calc(100vw * 496 / 356));
+  aspect-ratio: 356 / 496;
+  transform: translateX(-50%);
+  overflow: hidden;
+}
+.ff-splash__photo,
+.ff-splash__fill {
   position: absolute;
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
-  animation: ff-splash-drift 1.7s var(--ff-ease-out) 0.9s both;
 }
+.ff-splash__photo { animation: ff-splash-drift 1.7s var(--ff-ease-out) 0.9s both; }
+/* Wide screens (tablet, desktop, phone on its side): the photo sits in the middle at full height,
+   with a soft blurred copy filling the sides. */
+.ff-splash__fill {
+  display: none;
+  filter: blur(28px) brightness(0.75);
+  transform: scale(1.15);
+  mask-image: linear-gradient(180deg, #000 55%, transparent 85%);
+}
+@media (min-aspect-ratio: 5 / 7) {
+  .ff-splash__stage { block-size: 82%; }
+  .ff-splash__fill { display: block; }
+}
+/* The photo blends into the deep-green band that carries the caption (no hard edge). */
 .ff-splash__shade {
   position: absolute;
   inset: 0;
-  /* Warm, unfiltered photo; it settles into a deep-green band that carries the caption. */
-  background: linear-gradient(180deg, rgb(0 0 0 / 0.08) 0%, rgb(0 0 0 / 0) 18%, rgb(0 0 0 / 0) 58%, rgb(20 58 32 / 0.75) 72%, var(--ff-brand-deep) 82%);
+  background: linear-gradient(180deg, transparent 0%, transparent 70%, rgb(20 58 32 / 0.55) 86%, var(--ff-brand-deep) 100%);
+  pointer-events: none;
 }
-/* The connection network keeps to a phone-width column, so lines stay short on a wide screen. */
-.ff-splash__net { position: absolute; inset-block: 0; inset-inline: 0; margin-inline: auto; inline-size: min(100%, 560px); }
 .ff-splash__lines { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; }
 .ff-splash__lines .ff-splash__ray { stroke-opacity: 0.45; }
 .ff-splash__lines path {

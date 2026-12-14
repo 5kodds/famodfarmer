@@ -13,15 +13,17 @@ const PLAY_MS = 3200;
 const STILL_MS = 1400;
 const FADE_MS = 350;
 
-// Layout follows the approved concept (FamodFarmer_Mobile_Splash_Concept.png), drawn on a
-// 360 × 690 phone screen: the hub sits just above the middle and gently curved lines run out
-// to crops, poultry, fish and records.
-const HUB = { x: 187, y: 331 };
+// The farm scene is the photo from the approved concept (FamodFarmer_Mobile_Splash_Concept.png),
+// with its drawn lines and points removed so they can animate. Positions are in that photo's
+// own pixels (356 × 496), so the points always sit on the same parts of the farm.
+const PW = 356;
+const PH = 496;
+const HUB = { x: 186, y: 293 };
 const NODES: { icon: IconName; x: number; y: number; bend: [number, number] }[] = [
-  { icon: 'sprout', x: 86, y: 166, bend: [168, 226] },
-  { icon: 'hen', x: 320, y: 186, bend: [268, 300] },
-  { icon: 'fish', x: 47, y: 442, bend: [128, 424] },
-  { icon: 'chart', x: 320, y: 469, bend: [232, 446] }
+  { icon: 'sprout', x: 85, y: 128, bend: [165, 189] },
+  { icon: 'hen', x: 317, y: 150, bend: [265, 263] },
+  { icon: 'fish', x: 43, y: 405, bend: [125, 387] },
+  { icon: 'chart', x: 317, y: 432, bend: [229, 409] }
 ];
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(2)}%`;
 
@@ -73,13 +75,14 @@ export function Splash() {
           </span>
 
           <span className="ff-splash__scene ff-splash__scene--farm" aria-hidden="true">
-            {photo && (
-              <img className="ff-splash__photo" src={FARM_PHOTO} alt="" decoding="async" onError={() => setPhoto(false)} />
-            )}
-            <span className="ff-splash__shade" />
-            <span className="ff-splash__net">
-              <svg className="ff-splash__lines" viewBox="0 0 360 690" preserveAspectRatio="none">
-                <path className="ff-splash__ray" d={`M${HUB.x} ${HUB.y}H318`} pathLength={1} style={{ '--i': 4 } as CSSProperties} />
+            {photo && <img className="ff-splash__fill" src={FARM_PHOTO} alt="" decoding="async" />}
+            <span className="ff-splash__stage">
+              {photo && (
+                <img className="ff-splash__photo" src={FARM_PHOTO} alt="" decoding="async" onError={() => setPhoto(false)} />
+              )}
+              <span className="ff-splash__shade" />
+              <svg className="ff-splash__lines" viewBox={`0 0 ${PW} ${PH}`} preserveAspectRatio="none">
+                <path className="ff-splash__ray" d={`M${HUB.x} ${HUB.y}H315`} pathLength={1} style={{ '--i': 4 } as CSSProperties} />
                 {NODES.map((n, i) => (
                   <path
                     key={n.icon}
@@ -89,12 +92,12 @@ export function Splash() {
                   />
                 ))}
               </svg>
-              <span className="ff-splash__hub" style={{ left: pct(HUB.x, 360), top: pct(HUB.y, 690) }} />
+              <span className="ff-splash__hub" style={{ left: pct(HUB.x, PW), top: pct(HUB.y, PH) }} />
               {NODES.map((n, i) => (
                 <span
                   key={n.icon}
                   className="ff-splash__node"
-                  style={{ left: pct(n.x, 360), top: pct(n.y, 690), '--i': i } as CSSProperties}
+                  style={{ left: pct(n.x, PW), top: pct(n.y, PH), '--i': i } as CSSProperties}
                 >
                   <Icon name={n.icon} size={20} />
                 </span>
