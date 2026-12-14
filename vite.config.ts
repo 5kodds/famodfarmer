@@ -4,12 +4,16 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // Served from a sub-path on GitHub Pages (/famodfarmer/); '/' everywhere else.
 const base = process.env.BASE_PATH ?? '/';
+// CAPACITOR=1 builds the copy that goes inside the Android and iOS apps: no service worker there,
+// because the app already ships its files on the phone.
+const forApp = process.env.CAPACITOR === '1';
 
 export default defineConfig({
   base,
   plugins: [
     react(),
     VitePWA({
+      disable: forApp,
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
