@@ -28,11 +28,11 @@ The **Mobile apps** workflow runs on every pull request and on `main`:
 `src/components/Splash.tsx` plays over the app on the first open of each day, about 3 seconds, tap or any key to skip. The app loads underneath and is never blocked. Concept 04 ("A balanced agricultural ecosystem"):
 
 1. 0–0.95 s: the official lockup (`src/assets/brand/famodfarmer-lockup.svg`, copied unchanged from Drive → Brand assets) fades and settles on warm cream with the sage brand shapes.
-2. 0.9–2.35 s: the farm photo opens from the centre, a slow drift, four connection points (crops, poultry, fish, records) draw in from a hub; caption "Every part of your farm, connected."
+2. 0.9–2.35 s: the farm photo opens from the centre with a slow drift; gently curved lines draw from a glowing hub to four points (crops, poultry, fish, records), laid out as in the approved concept image; the photo settles into a deep-green band with "Every part of your farm, connected."
 3. 2.1 s on: back to cream: "Your farm. One connected system.", "Record. Monitor. Understand. Grow.", and WhatsApp as one way in.
 4. 3.2 s: fades into the app.
 
 - Timing is CSS only (`.ff-splash` in `src/styles/app.css`); `src/lib/splash.ts` decides when it plays (`?splash` forces it, `?nosplash` turns it off).
 - Phones set to reduce motion get the promise screen still, for 1.4 s.
 - Brand tokens: `--ff-brand-*` in `app.css`, from new `cream`, `sage`, `sun` and `ink` primitives in `famodfarmer-theme.css`.
-- **Farm photo:** `public/splash/farm.webp`. Until a licensed photo is added, scene 2 shows a leaf-green gradient. Use a real farm photo you have the right to use (ideally a pilot farm, with permission), portrait, about 1080×1440, WebP under 160 KB. Adjust `NODES` in `Splash.tsx` so the points sit on the right parts of the photo.
+- **Farm photo (interim):** `public/splash/farm.webp`, "An aerial view of a farm and a lake" by Jolame Chirwa on Unsplash (https://unsplash.com/photos/cmbHNTJogoY), Unsplash License; portrait crop, 748×997. It shows a reserve farmstead in South Africa, not a working Nigerian farm: replace it with a pilot-farm photo used with permission (portrait, about 1080×1440, WebP under 160 KB), and move the points in `NODES` (`Splash.tsx`) onto the right parts of it. If the photo fails to load, scene 2 falls back to a leaf-green gradient.

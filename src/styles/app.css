@@ -443,15 +443,18 @@ a.ff-chip { text-decoration: none; }
 .ff-splash__shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgb(18 67 31 / 0.12) 0%, rgb(18 67 31 / 0) 35%, rgb(18 67 31 / 0.25) 62%, rgb(18 67 31 / 0.9) 100%);
+  /* Warm, unfiltered photo; it settles into a deep-green band that carries the caption. */
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.08) 0%, rgb(0 0 0 / 0) 18%, rgb(0 0 0 / 0) 58%, rgb(20 58 32 / 0.75) 72%, var(--ff-brand-deep) 82%);
 }
 /* The connection network keeps to a phone-width column, so lines stay short on a wide screen. */
 .ff-splash__net { position: absolute; inset-block: 0; inset-inline: 0; margin-inline: auto; inline-size: min(100%, 560px); }
 .ff-splash__lines { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; }
-.ff-splash__lines line {
+.ff-splash__lines .ff-splash__ray { stroke-opacity: 0.45; }
+.ff-splash__lines path {
+  fill: none;
   stroke: var(--ff-brand-surface);
-  stroke-width: 1.25;
-  stroke-opacity: 0.85;
+  stroke-width: 1.1;
+  stroke-opacity: 0.8;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: ff-splash-draw 0.5s var(--ff-ease-out) calc(1.3s + var(--i) * 80ms) forwards;
@@ -462,22 +465,20 @@ a.ff-chip { text-decoration: none; }
   transform: translate(-50%, -50%);
 }
 .ff-splash__hub {
-  inset-inline-start: 50%;
-  inset-block-start: 46%;
   inline-size: 12px;
   block-size: 12px;
   border-radius: 50%;
-  background: var(--ff-brand-surface);
-  box-shadow: 0 0 0 6px rgb(246 239 224 / 0.25);
+  background: #fff;
+  box-shadow: 0 0 0 5px rgb(255 255 255 / 0.28), 0 0 18px 6px rgb(255 244 214 / 0.55);
   animation: ff-splash-pop 0.35s var(--ff-ease-out) 1.2s both;
 }
 .ff-splash__node {
   display: grid;
   place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: 40px;
+  block-size: 40px;
   border-radius: 50%;
-  background: var(--ff-brand-surface);
+  background: #fff;
   color: var(--ff-brand-primary);
   box-shadow: 0 6px 16px rgb(18 67 31 / 0.28);
   animation: ff-splash-pop 0.35s var(--ff-ease-out) calc(1.45s + var(--i) * 80ms) both;
@@ -486,9 +487,9 @@ a.ff-chip { text-decoration: none; }
   position: absolute;
   inset-inline: 0;
   inset-block-end: 0;
-  padding: 0 24px max(48px, calc(env(safe-area-inset-bottom) + 32px));
-  color: var(--ff-brand-surface);
-  font-size: 21px;
+  padding: 0 24px max(52px, calc(env(safe-area-inset-bottom) + 36px));
+  color: #fff;
+  font-size: 20px;
   line-height: 1.3;
   font-weight: 500;
   animation: ff-splash-rise 0.45s var(--ff-ease-out) 1.55s both;
@@ -537,7 +538,7 @@ a.ff-chip { text-decoration: none; }
   text-align: start;
   animation: ff-splash-rise 0.45s var(--ff-ease-out) 2.46s both;
 }
-.ff-splash__card svg { flex: none; color: var(--ff-brand-primary); }
+.ff-splash__card svg { flex: none; }
 
 /* Short screens (phone on its side): keep the promise to one screen. */
 @media (max-height: 520px) {

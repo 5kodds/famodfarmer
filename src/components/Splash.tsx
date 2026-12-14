@@ -13,13 +13,17 @@ const PLAY_MS = 3200;
 const STILL_MS = 1400;
 const FADE_MS = 350;
 
-// Where the connection points sit on the farm photo, in % of the screen.
-const NODES: { icon: IconName; x: number; y: number }[] = [
-  { icon: 'sprout', x: 24, y: 28 },
-  { icon: 'flock', x: 77, y: 22 },
-  { icon: 'fish', x: 21, y: 68 },
-  { icon: 'chart', x: 79, y: 63 }
+// Layout follows the approved concept (FamodFarmer_Mobile_Splash_Concept.png), drawn on a
+// 360 × 690 phone screen: the hub sits just above the middle and gently curved lines run out
+// to crops, poultry, fish and records.
+const HUB = { x: 187, y: 331 };
+const NODES: { icon: IconName; x: number; y: number; bend: [number, number] }[] = [
+  { icon: 'sprout', x: 86, y: 166, bend: [168, 226] },
+  { icon: 'hen', x: 320, y: 186, bend: [268, 300] },
+  { icon: 'fish', x: 47, y: 442, bend: [128, 424] },
+  { icon: 'chart', x: 320, y: 469, bend: [232, 446] }
 ];
+const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(2)}%`;
 
 export function Splash() {
   const [mode] = useState<SplashMode>(splashMode);
@@ -74,25 +78,23 @@ export function Splash() {
             )}
             <span className="ff-splash__shade" />
             <span className="ff-splash__net">
-              <svg className="ff-splash__lines">
+              <svg className="ff-splash__lines" viewBox="0 0 360 690" preserveAspectRatio="none">
+                <path className="ff-splash__ray" d={`M${HUB.x} ${HUB.y}H318`} pathLength={1} style={{ '--i': 4 } as CSSProperties} />
                 {NODES.map((n, i) => (
-                  <line
+                  <path
                     key={n.icon}
-                    x1="50%"
-                    y1="46%"
-                    x2={`${n.x}%`}
-                    y2={`${n.y}%`}
+                    d={`M${HUB.x} ${HUB.y}Q${n.bend[0]} ${n.bend[1]} ${n.x} ${n.y}`}
                     pathLength={1}
                     style={{ '--i': i } as CSSProperties}
                   />
                 ))}
               </svg>
-              <span className="ff-splash__hub" />
+              <span className="ff-splash__hub" style={{ left: pct(HUB.x, 360), top: pct(HUB.y, 690) }} />
               {NODES.map((n, i) => (
                 <span
                   key={n.icon}
                   className="ff-splash__node"
-                  style={{ left: `${n.x}%`, top: `${n.y}%`, '--i': i } as CSSProperties}
+                  style={{ left: pct(n.x, 360), top: pct(n.y, 690), '--i': i } as CSSProperties}
                 >
                   <Icon name={n.icon} size={20} />
                 </span>
@@ -115,10 +117,26 @@ export function Splash() {
         <span className="ff-splash__rule" aria-hidden="true" />
         <span className="ff-splash__verbs">Record. Monitor. Understand. Grow.</span>
         <span className="ff-splash__card">
-          <Icon name="chat" size={22} />
+          <WhatsAppMark />
           <span>Capture farm activities on WhatsApp. We turn them into useful records and insights.</span>
         </span>
       </span>
     </button>
+  );
+}
+
+// WhatsApp's mark, used only to show it as one way in (as in the approved concept).
+function WhatsAppMark() {
+  return (
+    <svg className="ff-splash__wa" viewBox="0 0 32 32" width={30} height={30} aria-hidden="true">
+      <path
+        fill="#25D366"
+        d="M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 6.9L3.1 29l6.5-1.8c1.9 1 4.1 1.6 6.4 1.6 7.2 0 13-5.7 13-12.9S23.2 3 16 3z"
+      />
+      <path
+        fill="#fff"
+        d="M23.3 19.6c-.3.9-1.8 1.7-2.5 1.8-.6.1-1.4.1-2.3-.1-.5-.2-1.2-.4-2.1-.8-3.7-1.6-6.1-5.3-6.3-5.6-.2-.2-1.5-2-1.5-3.8 0-1.8.9-2.7 1.3-3.1.3-.3.7-.4 1-.4h.7c.2 0 .5-.1.8.6.3.7 1 2.5 1.1 2.7.1.2.1.4 0 .6-.1.2-.2.4-.4.6l-.6.7c-.2.2-.4.4-.2.8.2.4 1 1.6 2.1 2.6 1.4 1.3 2.6 1.7 3 1.9.4.2.6.2.8-.1.2-.3 1-1.1 1.2-1.5.3-.4.5-.3.9-.2.4.1 2.3 1.1 2.7 1.3.4.2.7.3.8.4.1.2.1.9-.2 1.7z"
+      />
+    </svg>
   );
 }
