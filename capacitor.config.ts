@@ -12,10 +12,10 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      // Static native splash (leaf green + logo) while the app loads. The animated intro, once approved, plays in the web app after this.
+      // Plain warm-cream screen while the app loads; the brand intro (src/components/Splash.tsx) then plays on the same cream.
       launchShowDuration: 600,
       launchAutoHide: true,
-      backgroundColor: '#1f6b3a',
+      backgroundColor: '#f6efe0',
       showSpinner: false,
       androidScaleType: 'CENTER_INSIDE'
     }

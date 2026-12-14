@@ -8,9 +8,11 @@ import './styles/famodfarmer-theme.css';
 import './styles/ods/ods.css';
 import './styles/app.css';
 import { App } from './App.tsx';
+import { Splash } from './components/Splash.tsx';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
+    <Splash />
   </StrictMode>
 );

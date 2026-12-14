@@ -7,7 +7,7 @@ The apps wrap the same React web app with [Capacitor](https://capacitorjs.com). 
 - Capacitor's CLI needs Node 24 or newer.
 - Android: minimum Android 8.0 (API 26). `npm run android` opens Android Studio.
 - iOS: needs a Mac with Xcode. Signing and TestFlight wait for the Apple developer account.
-- Icons and the static splash come from `assets/` (made from `public/app-icon.svg`): `npx @capacitor/assets generate` rebuilds them.
+- Icons come from `assets/` (made from `public/app-icon.svg`); the phone's own start screen is plain warm cream (`#f6efe0`). `npx @capacitor/assets generate` rebuilds them.
 
 ## Test builds
 
@@ -18,8 +18,21 @@ The **Mobile apps** workflow runs on every pull request and on `main`:
 
 ## Not done yet (later stages of the plan)
 
-- Animated intro after the splash (design waiting for approval).
 - In-app deactivate and delete account (store requirement), help and support, vet cases.
 - Offline logs move from browser storage to the phone's own storage.
 - Push notifications for owners.
 - Store signing, listings and the closed test.
+
+## Brand intro (all platforms)
+
+`src/components/Splash.tsx` plays over the app on the first open of each day, about 3 seconds, tap or any key to skip. The app loads underneath and is never blocked. Concept 04 ("A balanced agricultural ecosystem"):
+
+1. 0–0.95 s: the official lockup (`src/assets/brand/famodfarmer-lockup.svg`, copied unchanged from Drive → Brand assets) fades and settles on warm cream with the sage brand shapes.
+2. 0.9–2.35 s: the farm photo opens from the centre with a slow drift; gently curved lines draw from a glowing hub to four points (crops, poultry, fish, records), laid out as in the approved concept image; the photo settles into a deep-green band with "Every part of your farm, connected."
+3. 2.1 s on: back to cream: "Your farm. One connected system.", "Record. Monitor. Understand. Grow.", and WhatsApp as one way in.
+4. 3.2 s: fades into the app.
+
+- Timing is CSS only (`.ff-splash` in `src/styles/app.css`); `src/lib/splash.ts` decides when it plays (`?splash` forces it, `?nosplash` turns it off).
+- Phones set to reduce motion get the promise screen still, for 1.4 s.
+- Brand tokens: `--ff-brand-*` in `app.css`, from new `cream`, `sage`, `sun` and `ink` primitives in `famodfarmer-theme.css`.
+- **Farm photo (interim):** `public/splash/farm.webp`, "An aerial view of a farm and a lake" by Jolame Chirwa on Unsplash (https://unsplash.com/photos/cmbHNTJogoY), Unsplash License; portrait crop, 748×997. It shows a reserve farmstead in South Africa, not a working Nigerian farm: replace it with a pilot-farm photo used with permission (portrait, about 1080×1440, WebP under 160 KB), and move the points in `NODES` (`Splash.tsx`) onto the right parts of it. If the photo fails to load, scene 2 falls back to a leaf-green gradient.

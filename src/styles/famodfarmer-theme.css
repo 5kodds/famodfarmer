@@ -23,6 +23,12 @@
     --ods-color-olive-600: #7a7f12;
     --ods-color-harvest-300: #ffb547;
     --ods-color-harvest-600: #b8651f;
+    /* Brand surfaces from the FamodFarmer brand files (banner, logo). Constant in light and dark mode. */
+    --ods-color-cream-100: #f6efe0;
+    --ods-color-cream-200: #ece4d2;
+    --ods-color-sage-200: #dfe1ce;
+    --ods-color-sun-500: #e8a317;
+    --ods-color-ink-950: #16181d;
   }
 
   [data-ods-theme='famodfarmer'],
