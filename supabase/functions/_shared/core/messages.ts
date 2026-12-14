@@ -18,10 +18,12 @@ export function describeFields(f: LogFields, lang: Lang): string {
 }
 
 /** The read-back the farm hand confirms with 1 or fixes with 2. */
-export function readBack(entries: MatchedEntry[], lang: Lang, unclear: string[] = []): string {
-  const lines = entries.map((e) => {
+/** `farmName` comes first when the sender is on more than one farm, so they can see which farm it's for. */
+export function readBack(entries: MatchedEntry[], lang: Lang, unclear: string[] = [], farmName: string | null = null): string {
+  const lines = entries.map((e, i) => {
     const note = e.notes ? ` (${e.notes.trim().replace(/[.!\s]+$/, '')})` : '';
-    return `${e.houseName}: ${describeFields(e, lang)}${note}.`;
+    const farm = farmName && i === 0 ? `${farmName} · ` : '';
+    return `${farm}${e.houseName}: ${describeFields(e, lang)}${note}.`;
   });
   if (unclear.length) {
     lines.push(lang === 'pcm' ? `I no hear: ${unclear.join(', ')}.` : `I couldn't catch: ${unclear.join(', ')}.`);
@@ -97,11 +99,35 @@ export function messageUsFirst(): string {
   return 'To set up a new farm, first send "hi" to FamodFarmer on WhatsApp, then ask for the code again.';
 }
 
-export function reminder(lang: Lang, name: string | null): string {
+/** `farmName` is added for someone on more than one farm; each farm sends its own reminder. */
+export function reminder(lang: Lang, name: string | null, farmName: string | null = null): string {
   const who = name ? ` ${name}` : '';
+  const where = farmName ? ` for ${farmName}` : '';
   return lang === 'pcm'
-    ? `Good evening${who} 👋 Time to log today. Send one voice note: pen, how many die, feed and eggs.`
-    : `Good evening${who} 👋 Time to log today. Send one voice note: pen, deaths, feed and eggs.`;
+    ? `Good evening${who} 👋 Time to log today${where}. Send one voice note: pen, how many die, feed and eggs.`
+    : `Good evening${who} 👋 Time to log today${where}. Send one voice note: pen, deaths, feed and eggs.`;
+}
+
+/** Asked when someone on more than one farm sends something that could be for either. */
+export function askFarm(lang: Lang, farmNames: string[]): string {
+  const list = farmNames.map((n, i) => `${i + 1} ${n}`).join(', ');
+  return lang === 'pcm' ? `Which farm be this? Reply ${list}.` : `Which farm is this for? Reply ${list}.`;
+}
+
+/** The farm a reply to "Which farm is this for?" picks: its number or its name. Null when it picks none. */
+export function pickFarm(text: string, farmNames: string[]): number | null {
+  const t = text.trim().toLowerCase().replace(/[.!?,]+$/g, '').replace(/\s+/g, ' ');
+  const digit = t.match(/^([1-9])(?:\ufe0f?\u20e3)?$/);
+  if (digit) {
+    const i = Number(digit[1]) - 1;
+    return i < farmNames.length ? i : null;
+  }
+  if (t.length < 3) return null;
+  const key = (s: string) => s.toLowerCase().replace(/\bfarms?\b/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+  const k = key(t);
+  if (!k) return null;
+  const hits = farmNames.map((n, i) => ({ i, n: key(n) })).filter((f) => f.n === k || f.n.startsWith(k) || k.startsWith(f.n));
+  return hits.length === 1 ? hits[0].i : null;
 }
 
 export function help(lang: Lang): string {
