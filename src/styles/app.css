@@ -347,3 +347,230 @@ a.ff-chip { text-decoration: none; }
 .ff-compare__caption { text-align: start; color: var(--ods-color-text-muted); font-size: var(--ods-text-body-sm-font-size); }
 .ff-compare__note { margin: 0; color: var(--ods-color-text-muted); font-size: var(--ods-text-body-sm-font-size); }
 .ff-compare .ods-table :is(td, th) { padding-block: var(--ods-space-2); padding-inline: var(--ods-space-3); block-size: auto; }
+
+/* ---------- Brand tokens (constant in light and dark mode) ----------
+   For brand moments: the intro, and later sign-in, onboarding and empty states. */
+:root {
+  --ff-brand-surface: var(--ods-color-cream-100);
+  --ff-brand-surface-raised: var(--ods-color-cream-200);
+  --ff-brand-shape: var(--ods-color-sage-200);
+  --ff-brand-accent: var(--ods-color-sun-500);
+  --ff-brand-primary: var(--ods-color-leaf-600);
+  --ff-brand-deep: var(--ods-color-leaf-800);
+  --ff-brand-ink: var(--ods-color-ink-950);
+  --ff-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ff-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ---------- Brand intro (Splash.tsx): about 3 s, once a day, tap to skip ----------
+   Brand, then the connected farm, then the promise. Only opacity, transform and clip-path move. */
+.ff-splash {
+  appearance: none;
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--ff-brand-surface);
+  color: var(--ff-brand-ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.35s var(--ff-ease-out);
+}
+.ff-splash:focus-visible { outline: none; }
+.ff-splash.is-leaving { opacity: 0; pointer-events: none; }
+.ff-splash img { max-inline-size: none; }
+
+.ff-splash__blob {
+  position: absolute;
+  background: var(--ff-brand-shape);
+  border-radius: 50% 50% 50% 0;
+  animation: ff-splash-grow 0.9s var(--ff-ease-out) both;
+}
+.ff-splash__blob--top { inline-size: 78vmin; block-size: 78vmin; inset-block-start: -34vmin; inset-inline-end: -30vmin; border-radius: 50% 0 50% 50%; }
+.ff-splash__blob--bottom { inline-size: 86vmin; block-size: 86vmin; inset-block-end: -36vmin; inset-inline-start: -38vmin; animation-delay: 0.08s; }
+.ff-splash__seed {
+  position: absolute;
+  inline-size: 26px;
+  block-size: 26px;
+  inset-block-start: 70%;
+  inset-inline-end: 14%;
+  background: var(--ff-brand-accent);
+  border-radius: 50% 50% 50% 0;
+  animation: ff-splash-in 0.5s var(--ff-ease-out) 0.35s both;
+}
+
+.ff-splash__scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Scene 1: the logo arrives on warm cream. */
+.ff-splash__scene--brand { animation: ff-splash-out 0.3s ease-in 0.95s forwards; }
+.ff-splash__lockup {
+  inline-size: min(72vw, 300px);
+  block-size: auto;
+  animation: ff-splash-arrive 0.6s var(--ff-ease-out) 0.05s both;
+}
+
+/* Scene 2: the farm opens out of the centre, then the parts of the farm connect. */
+.ff-splash__scene--farm {
+  z-index: 2;
+  background: linear-gradient(170deg, var(--ods-color-leaf-600), var(--ff-brand-deep));
+  animation:
+    ff-splash-reveal 0.6s var(--ff-ease-in-out) 0.9s both,
+    ff-splash-out 0.35s ease-in 2s forwards;
+}
+.ff-splash__photo {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  animation: ff-splash-drift 1.7s var(--ff-ease-out) 0.9s both;
+}
+.ff-splash__shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(18 67 31 / 0.12) 0%, rgb(18 67 31 / 0) 35%, rgb(18 67 31 / 0.25) 62%, rgb(18 67 31 / 0.9) 100%);
+}
+/* The connection network keeps to a phone-width column, so lines stay short on a wide screen. */
+.ff-splash__net { position: absolute; inset-block: 0; inset-inline: 0; margin-inline: auto; inline-size: min(100%, 560px); }
+.ff-splash__lines { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; }
+.ff-splash__lines line {
+  stroke: var(--ff-brand-surface);
+  stroke-width: 1.25;
+  stroke-opacity: 0.85;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ff-splash-draw 0.5s var(--ff-ease-out) calc(1.3s + var(--i) * 80ms) forwards;
+}
+.ff-splash__hub,
+.ff-splash__node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.ff-splash__hub {
+  inset-inline-start: 50%;
+  inset-block-start: 46%;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 50%;
+  background: var(--ff-brand-surface);
+  box-shadow: 0 0 0 6px rgb(246 239 224 / 0.25);
+  animation: ff-splash-pop 0.35s var(--ff-ease-out) 1.2s both;
+}
+.ff-splash__node {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 50%;
+  background: var(--ff-brand-surface);
+  color: var(--ff-brand-primary);
+  box-shadow: 0 6px 16px rgb(18 67 31 / 0.28);
+  animation: ff-splash-pop 0.35s var(--ff-ease-out) calc(1.45s + var(--i) * 80ms) both;
+}
+.ff-splash__caption {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  padding: 0 24px max(48px, calc(env(safe-area-inset-bottom) + 32px));
+  color: var(--ff-brand-surface);
+  font-size: 21px;
+  line-height: 1.3;
+  font-weight: 500;
+  animation: ff-splash-rise 0.45s var(--ff-ease-out) 1.55s both;
+}
+.ff-splash__caption em { display: block; font-style: normal; font-weight: 600; color: var(--ff-brand-accent); }
+
+/* Scene 3: back to the brand, with the promise. */
+.ff-splash__scene--promise {
+  z-index: 1;
+  gap: 18px;
+  inline-size: min(100%, 440px);
+  margin-inline: auto;
+  padding: max(32px, env(safe-area-inset-top)) 28px max(32px, env(safe-area-inset-bottom));
+  inset-inline: 0;
+}
+.ff-splash__lockup--small { inline-size: min(58vw, 236px); margin-block-end: 10px; animation: ff-splash-rise 0.45s var(--ff-ease-out) 2.1s both; }
+.ff-splash__title {
+  display: block;
+  color: var(--ff-brand-primary);
+  font-size: 28px;
+  line-height: 1.18;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  animation: ff-splash-rise 0.45s var(--ff-ease-out) 2.18s both;
+}
+.ff-splash__rule {
+  display: block;
+  inline-size: 48px;
+  block-size: 3px;
+  border-radius: 2px;
+  background: var(--ff-brand-accent);
+  animation: ff-splash-wipe 0.4s var(--ff-ease-out) 2.32s both;
+}
+.ff-splash__verbs { display: block; font-size: 17px; line-height: 1.4; animation: ff-splash-rise 0.45s var(--ff-ease-out) 2.38s both; }
+.ff-splash__card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block-start: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--ff-brand-surface-raised);
+  color: var(--ff-brand-ink);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: start;
+  animation: ff-splash-rise 0.45s var(--ff-ease-out) 2.46s both;
+}
+.ff-splash__card svg { flex: none; color: var(--ff-brand-primary); }
+
+/* Short screens (phone on its side): keep the promise to one screen. */
+@media (max-height: 520px) {
+  .ff-splash__scene--promise { gap: 10px; }
+  .ff-splash__lockup--small { inline-size: 180px; margin-block-end: 2px; }
+  .ff-splash__title { font-size: 22px; }
+  .ff-splash__card { display: none; }
+  .ff-splash__caption { font-size: 18px; padding-block-end: 20px; }
+  .ff-splash__caption em { display: inline; }
+}
+
+/* Wider screens: a little more presence for the promise. */
+@media (min-width: 900px) and (min-height: 640px) {
+  .ff-splash__lockup--small { inline-size: 280px; }
+  .ff-splash__title { font-size: 34px; }
+  .ff-splash__verbs { font-size: 19px; }
+  .ff-splash__card { font-size: 15px; }
+}
+
+/* Less motion: a still promise screen for a moment, nothing moves. */
+.ff-splash--still,
+.ff-splash--still * { animation: none !important; transition: none !important; }
+
+@keyframes ff-splash-in { from { opacity: 0; } }
+@keyframes ff-splash-out { to { opacity: 0; visibility: hidden; } }
+@keyframes ff-splash-arrive { from { opacity: 0; transform: scale(0.94); } }
+@keyframes ff-splash-grow { from { opacity: 0; transform: scale(0.7); } }
+@keyframes ff-splash-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes ff-splash-pop { from { opacity: 0; transform: translate(-50%, -50%) scale(0.8); } }
+@keyframes ff-splash-wipe { from { transform: scaleX(0); } }
+@keyframes ff-splash-draw { to { stroke-dashoffset: 0; } }
+@keyframes ff-splash-drift { from { transform: scale(1.1); } }
+@keyframes ff-splash-reveal {
+  from { clip-path: circle(0% at 50% 46%); }
+  to { clip-path: circle(75% at 50% 46%); }
+}
