@@ -1,0 +1,56 @@
+name: Mobile apps
+
+# Builds the Android test app (an APK you can install on your own phone) and checks that the iOS app compiles.
+# No store accounts or signing keys needed yet.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  # Public by design: the publishable key only works through row-level security.
+  VITE_SUPABASE_URL: https://tanbghqwvkjwgrcgawlx.supabase.co
+  VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_9q8GuxN6pbj7SrWb0ULGxQ_mAXREgsr
+  VITE_BOT_WHATSAPP_NUMBER: ${{ vars.BOT_WHATSAPP_NUMBER || '2349110201191' }}
+  CAPACITOR: '1'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Build the test APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: famodfarmer-android-test
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Check the iOS app compiles (simulator, unsigned)
+        working-directory: ios/App
+        run: xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO -quiet build
