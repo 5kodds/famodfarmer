@@ -146,7 +146,9 @@ export function pickFarm(text: string, farmNames: string[]): number | null {
  * The answer to "hi" (or anything that isn't a log) from someone already on a farm. Farm hands get how to log;
  * owners and managers, who mostly use the app, get the link to sign in.
  */
-export function greeting(lang: Lang, name: string, farmName: string, role: 'owner' | 'manager' | 'hand'): string {
+export function greeting(lang: Lang, name: string, farmNames: string[], role: 'owner' | 'manager' | 'hand'): string {
+  const farmName = farmNames.length <= 1 ? (farmNames[0] ?? 'your farm')
+    : `${farmNames.slice(0, -1).join(', ')} and ${farmNames[farmNames.length - 1]}`;
   if (role === 'hand') {
     return lang === 'pcm'
       ? `👋 Hello ${name}, you dey for ${farmName}.\nEvery evening I go remind you to send one voice note: pen, how many die, feed and eggs.\nI go read am back make you confirm.`

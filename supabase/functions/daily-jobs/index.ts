@@ -129,6 +129,7 @@ Deno.serve(async (req) => {
   if (ok !== true) return new Response('forbidden', { status: 403 });
 
   const now = new Date();
+  const whatsapp = await checkWhatsApp(db);
   const { data: farms, error } = await db.from('farms').select('id, name, timezone, reminder_time, feed_bag_kg');
   if (error) return new Response(error.message, { status: 500 });
 

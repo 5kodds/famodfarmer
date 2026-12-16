@@ -144,6 +144,15 @@ export function farmDate(now: Date, timezone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
+/** Answer "hi" from someone on one or more farms: their name, every farm they're on, and their next step. */
+async function greet(members: Member[], deps: Deps): Promise<void> {
+  const first = members[0];
+  const farms = await Promise.all(members.map((m) => deps.store.farm(m.farmId)));
+  const names = [...new Set(farms.map((f) => f.name))];
+  const role = members.some((m) => m.role !== 'hand') ? 'owner' : 'hand';
+  await deps.channel.reply(first.phone, say.greeting(first.lang, first.name, names, role));
+}
+
 export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
   const { store, channel } = deps;
   if (msg.kind === 'reaction') return;
@@ -157,16 +166,13 @@ export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
     return;
   }
 
-  if (!member) {
-    await channel.reply(msg.phone, say.unknownNumber(msg.phone));
   if (!first) {
-    await channel.reply(msg.phone, say.unknownNumber());
+    await channel.reply(msg.phone, say.unknownNumber(msg.phone));
     return;
   }
 
   if (msg.kind === 'other') {
-    await channel.reply(msg.phone, say.greeting(lang, member.name, farm.name, member.role));
-    await channel.reply(msg.phone, say.help(first.lang));
+    await greet(members, deps);
     return;
   }
 
@@ -214,8 +220,7 @@ export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
       return;
     }
     if (intent !== 'other') {
-      await channel.reply(msg.phone, say.greeting(lang, member.name, farm.name, member.role));
-      await channel.reply(msg.phone, say.help(first.lang));
+      await greet(members, deps);
       return;
     }
     if (members.some((m) => m.role !== 'hand') && isQuestion(msg.text)) {

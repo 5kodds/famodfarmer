@@ -167,7 +167,8 @@ export async function sendLoginCode(db: SupabaseClient, phone: string, code: str
   return id !== null;
 }
 
-export function whatsappChannel(db: SupabaseClient): Channel {
+export function whatsappChannel(db: SupabaseClient, source: HealthSource = 'whatsapp-webhook'): Channel {
+  const { send, sendTemplate } = sender(db, source);
   // The farm is recorded so a reply to this message (e.g. to a reminder) can be matched to its farm.
   const log = async (phone: string, kind: string, text: string, id: string | null, payload?: unknown, farmId?: string) => {
     await db.from('wa_messages').insert({

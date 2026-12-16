@@ -302,6 +302,11 @@ describe('WhatsApp conversation', () => {
   });
 
   describe('one number on two farms ("which farm?")', () => {
+    it('greets them with both farms', async () => {
+      await handleInbound({ phone: KEMI, kind: 'text', text: 'hi' }, deps);
+      expect(last().text.split('\n')[0]).toBe("👋 Hello Kemi, you're on Adeyemi Farms and Bello Farms.");
+    });
+
     it('goes straight to the only farm with that pen, and names the farm in the read-back', async () => {
       await handleInbound({ phone: KEMI, kind: 'text', text: 'Pen A, 3 dead, 2 bags feed' }, deps);
       expect(last()).toEqual({ to: KEMI, text: 'Bello Farms · Pen A: 3 dead, 2 bags feed.\nCorrect? Reply 1 Yes, 2 Fix.' });
