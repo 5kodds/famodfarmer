@@ -2,6 +2,7 @@
 //  - at the reminder time: remind farm hands to log, and warn owners about vaccinations due today or tomorrow (F6, F9)
 //  - two hours later: alert owners about houses with no log today (F6)
 //  - Monday at 08:00: the weekly summary for owners and managers (F10)
+// It also asks Meta every hour whether WhatsApp can send, so an outage is caught even when nothing is due (health.ts).
 /// <reference path="../_shared/edge-runtime.d.ts" />
 import { farmDate } from '../_shared/core/bot.ts';
 import { missedLogAlert, vaccinationDueAlert } from '../_shared/core/alerts.ts';
@@ -9,14 +10,14 @@ import * as say from '../_shared/core/messages.ts';
 import { weeklySummary, type SummaryLog } from '../_shared/core/summary.ts';
 import type { AlertDraft } from '../_shared/core/types.ts';
 import { serviceClient } from '../_shared/supabase-store.ts';
-import { whatsappChannel } from '../_shared/whatsapp.ts';
+import { checkWhatsApp, whatsappChannel } from '../_shared/whatsapp.ts';
 
 const MISSED_LOG_DELAY_HOURS = 2;
 const WEEKLY_SUMMARY_DAY = 'Mon';
 const WEEKLY_SUMMARY_HOUR = 8;
 
 const db = serviceClient();
-const channel = whatsappChannel(db);
+const channel = whatsappChannel(db, 'daily-jobs');
 
 function localHour(now: Date, tz: string): number {
   return Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(now));
@@ -123,6 +124,7 @@ Deno.serve(async (req) => {
   if (ok !== true) return new Response('forbidden', { status: 403 });
 
   const now = new Date();
+  const whatsapp = await checkWhatsApp(db);
   const { data: farms, error } = await db.from('farms').select('id, timezone, reminder_time, feed_bag_kg');
   if (error) return new Response(error.message, { status: 500 });
 
@@ -135,5 +137,5 @@ Deno.serve(async (req) => {
       results.push({ farm: f.id, error: String(e) });
     }
   }
-  return Response.json({ ran_at: now.toISOString(), results });
+  return Response.json({ ran_at: now.toISOString(), whatsapp, results });
 });

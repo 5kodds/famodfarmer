@@ -4,6 +4,7 @@ import { classifyReply, readBack, saved, describeFields } from '../supabase/func
 import { evaluateHouseDay, baseline, feedKg, type HouseDay } from '../supabase/functions/_shared/core/alerts.ts';
 import { normaliseParse } from '../supabase/functions/_shared/core/parse.ts';
 import type { DayLog, MatchedEntry } from '../supabase/functions/_shared/core/types.ts';
+import { classifyFailure, downAlert, duration, nextHealth, recoveredAlert, type Health } from '../supabase/functions/_shared/core/ops.ts';
 
 const houses = [
   { id: 'h1', name: 'House 1' },
@@ -163,5 +164,69 @@ describe('normaliseParse', () => {
 
   it('survives a broken response', () => {
     expect(normaliseParse(null)).toEqual({ entries: [], lang: 'en', unclear: [] });
+  });
+});
+
+describe('WhatsApp health (outage rules)', () => {
+  const ok: Health = { status: 'ok', consecutiveFailures: 0, downSince: null, alertedAt: null };
+  const t = (h: number) => new Date(Date.UTC(2026, 11, 10, h)).toISOString();
+
+  it('sorts Meta errors into blocking, service and recipient', () => {
+    expect(classifyFailure(200)).toBe('blocking'); // "API access blocked", 10 Dec 2026
+    expect(classifyFailure(190)).toBe('blocking');
+    expect(classifyFailure(368)).toBe('blocking');
+    expect(classifyFailure(131026)).toBe('recipient');
+    expect(classifyFailure(131056)).toBe('recipient');
+    expect(classifyFailure(131000)).toBe('service');
+    expect(classifyFailure(null)).toBe('service');
+  });
+
+  it('goes down at once on a blocking error, and says what Meta said', () => {
+    const r = nextHealth(ok, { ok: false, kind: 'blocking', at: t(17) });
+    expect(r.transition).toBe('went_down');
+    expect(r.health).toMatchObject({ status: 'down', downSince: t(17) });
+    const text = downAlert({ code: 200, subcode: 5258005, message: 'API access blocked.' }, t(17));
+    expect(text).toContain('DOWN');
+    expect(text).toContain('API access blocked. (code 200, 5258005)');
+    expect(text).toContain('Business Support Home');
+  });
+
+  it('needs 3 service failures in a row, and a success resets the count', () => {
+    let h = ok;
+    for (let i = 0; i < 2; i++) h = nextHealth(h, { ok: false, kind: 'service', at: t(9) }).health;
+    expect(h.status).toBe('ok');
+    h = nextHealth(h, { ok: true, via: 'send', at: t(9) }).health;
+    expect(h.consecutiveFailures).toBe(0);
+    for (let i = 0; i < 2; i++) h = nextHealth(h, { ok: false, kind: 'service', at: t(10) }).health;
+    const third = nextHealth(h, { ok: false, kind: 'service', at: t(10) });
+    expect(third.transition).toBe('went_down');
+  });
+
+  it('ignores problems with one person', () => {
+    let h = ok;
+    for (let i = 0; i < 5; i++) h = nextHealth(h, { ok: false, kind: 'recipient', at: t(9) }).health;
+    expect(h).toEqual(ok);
+  });
+
+  it('reminds every 6 hours while down, and only once per window', () => {
+    const down = nextHealth(ok, { ok: false, kind: 'blocking', at: t(0) }).health;
+    expect(nextHealth(down, { ok: false, kind: 'blocking', at: t(5) }).transition).toBe(null);
+    const r = nextHealth(down, { ok: false, kind: 'blocking', at: t(6) });
+    expect(r.transition).toBe('still_down_remind');
+    expect(nextHealth(r.health, { ok: false, kind: 'blocking', at: t(7) }).transition).toBe(null);
+  });
+
+  it('recovers on a successful send, but not on a health check while sends still fail', () => {
+    const down = nextHealth(ok, { ok: false, kind: 'blocking', at: t(0) }).health;
+    expect(nextHealth(down, { ok: true, via: 'health_check', at: t(1), failedSendInLastHour: true }).transition).toBe(null);
+    expect(nextHealth(down, { ok: true, via: 'health_check', at: t(1), failedSendInLastHour: false }).transition).toBe('recovered');
+    const back = nextHealth(down, { ok: true, via: 'send', at: t(3) });
+    expect(back).toEqual({ health: ok, transition: 'recovered' });
+    expect(recoveredAlert(t(0), t(3), 12)).toBe('✅ FamodFarmer WhatsApp is back after 3 h. 12 messages were not sent while it was down.');
+  });
+
+  it('writes durations plainly', () => {
+    expect(duration(t(0), t(0))).toBe('0 min');
+    expect(duration('2026-12-10T17:05:00Z', '2026-12-16T15:45:00Z')).toBe('5 days 22 h');
   });
 });

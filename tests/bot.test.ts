@@ -214,9 +214,27 @@ describe('WhatsApp conversation', () => {
     expect(farm.pendings).toHaveLength(0);
   });
 
-  it('turns away numbers that are not on a farm', async () => {
+  it('welcomes a new number and starts sign-up, with their number filled into the link', async () => {
+    await handleInbound({ phone: '2348099999999', kind: 'text', text: 'hi' }, deps);
+    expect(last().text).toBe(
+      '👋 Welcome to FamodFarmer. Your sign-up has started.\n' +
+      'Open this link today and tap Send code. Your code will come here: https://5kodds.github.io/famodfarmer/?phone=2348099999999\n' +
+      'Work on a farm? Ask your farm owner to add this number.'
+    );
+    expect(last().text.split('\n')).toHaveLength(3);
+    // Nothing is logged for a number that isn't on a farm.
     await handleInbound({ phone: '2348099999999', kind: 'text', text: 'House 1, 2 dead' }, deps);
-    expect(last().text).toContain("isn't on FamodFarmer yet");
+    expect(last().text).toContain('Your sign-up has started');
+    expect(farm.pendings).toHaveLength(0);
+  });
+
+  it('greets an owner who is already on a farm with the sign-in link', async () => {
+    await handleInbound({ phone: OWNER, kind: 'text', text: 'hi' }, deps);
+    expect(last().text).toBe(
+      '👋 Welcome back, Mrs Adeyemi. This number is already on Adeyemi Farms.\n' +
+      'Sign in to see your records and alerts: https://5kodds.github.io/famodfarmer/\n' +
+      'To log, send a voice note: pen, deaths, feed and eggs.'
+    );
   });
 
   it('says so when a voice note cannot be heard, and when there are no numbers', async () => {
@@ -229,7 +247,9 @@ describe('WhatsApp conversation', () => {
 
   it('answers a greeting with how to log, and "1" with nothing pending the same way', async () => {
     await handleInbound({ phone: HAND, kind: 'text', text: 'Good evening' }, deps);
-    expect(last().text).toContain('This is FamodFarmer. Each evening I\'ll remind you to send one voice note');
+    expect(last().text).toBe(
+      "👋 Hello Musa, you're on Adeyemi Farms.\nEach evening I'll remind you to send one voice note: pen, deaths, feed and eggs.\nI'll read it back for you to confirm."
+    );
     await handleInbound({ phone: HAND, kind: 'text', text: '1' }, deps);
     expect(farm.logs).toHaveLength(0);
   });

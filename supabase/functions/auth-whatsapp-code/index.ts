@@ -4,7 +4,7 @@
 // in the last 24 hours: that's their WhatsApp opt-in, the code goes as a free normal message, and strangers
 // can't run up message costs.
 // Deploy with JWT verification off: the hook signature is the check.
-import { loginCode, messageUsFirst } from '../_shared/core/messages.ts';
+import { loginCode, messageUsFirst, whatsappDown } from '../_shared/core/messages.ts';
 import { verifyWebhook } from '../_shared/core/webhook-signature.ts';
 import { serviceClient } from '../_shared/supabase-store.ts';
 import { sendLoginCode } from '../_shared/whatsapp.ts';
@@ -16,6 +16,11 @@ const fail = (status: number, message: string) =>
     status,
     headers: { 'Content-Type': 'application/json' }
   });
+
+async function whatsappIsDown(): Promise<boolean> {
+  const { data } = await db.from('service_health').select('status').eq('service', 'whatsapp').maybeSingle();
+  return data?.status === 'down';
+}
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return fail(405, 'method not allowed');
@@ -45,11 +50,19 @@ Deno.serve(async (req) => {
       console.error('message lookup failed', e2.message);
       return fail(500, "We couldn't send a code just now. Try again in a minute.");
     }
-    if (!count) return fail(403, messageUsFirst());
+    if (!count) {
+      // During an outage their "hi" can't reach us either, so "send hi first" would send them in circles.
+      if (await whatsappIsDown()) return fail(503, whatsappDown());
+      return fail(403, messageUsFirst());
+    }
   }
 
   const sent = await sendLoginCode(db, phone, code, loginCode(code));
-  if (!sent) return fail(502, "WhatsApp didn't accept the message. Try again in a minute.");
+  if (!sent) {
+    // While WhatsApp is down (health.ts), say so plainly instead of "try again in a minute".
+    if (await whatsappIsDown()) return fail(503, whatsappDown());
+    return fail(502, "WhatsApp didn't accept the message. Please try again in a few minutes.");
+  }
   // Supabase Auth needs a JSON body with a Content-Type, even on success, or it reports the hook as failed.
   return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
 });

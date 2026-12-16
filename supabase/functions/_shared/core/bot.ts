@@ -126,7 +126,7 @@ export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
   }
 
   if (!member) {
-    await channel.reply(msg.phone, say.unknownNumber());
+    await channel.reply(msg.phone, say.unknownNumber(msg.phone));
     return;
   }
   const farm = await store.farm(member.farmId);
@@ -134,7 +134,7 @@ export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
   const lang = member.lang;
 
   if (msg.kind === 'other') {
-    await channel.reply(msg.phone, say.help(lang));
+    await channel.reply(msg.phone, say.greeting(lang, member.name, farm.name, member.role));
     return;
   }
 
@@ -166,7 +166,7 @@ export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
       return;
     }
     if (intent !== 'other') {
-      await channel.reply(msg.phone, say.help(lang));
+      await channel.reply(msg.phone, say.greeting(lang, member.name, farm.name, member.role));
       return;
     }
     if (member.role !== 'hand' && isQuestion(msg.text)) {
