@@ -49,7 +49,7 @@ async function sendWeeklySummary(farm: { id: string; feed_bag_kg: number }, toda
     houseId: l.house_id, date: l.log_date, dead: num(l.dead), feedBags: num(l.feed_bags), feedKg: num(l.feed_kg), eggs: num(l.eggs)
   }));
   const s = weeklySummary(houses, rows, weekEnd, Number(farm.feed_bag_kg));
-  for (const o of owners ?? []) await channel.notify(o.phone, s.text, { name: 'ff_weekly_summary', params: s.params });
+  for (const o of owners ?? []) await channel.notify(o.phone, s.text, { name: 'ff_weekly_summary', params: s.params }, farm.id);
   await db.from('weekly_summaries').update({ sent_to: owners?.length ?? 0 }).eq('farm_id', farm.id).eq('week_end', weekEnd);
   return owners?.length ?? 0;
 }
@@ -71,12 +71,12 @@ async function alertOwners(farmId: string, logDate: string, drafts: AlertDraft[]
   const { data: owners } = await db.from('farm_members').select('phone')
     .eq('farm_id', farmId).in('role', ['owner', 'manager']).eq('gets_alerts', true);
   for (const o of owners ?? []) for (const a of fresh) {
-    await channel.notify(o.phone, say.ownerAlert(a), { name: 'ff_alert', params: [a.title, a.body] });
+    await channel.notify(o.phone, say.ownerAlert(a), { name: 'ff_alert', params: [a.title, a.body] }, farmId);
   }
   return fresh.length;
 }
 
-async function runFarm(farm: { id: string; timezone: string; reminder_time: string; feed_bag_kg: number }, now: Date) {
+async function runFarm(farm: { id: string; name: string; timezone: string; reminder_time: string; feed_bag_kg: number }, now: Date) {
   const hour = localHour(now, farm.timezone);
   const reminderHour = Number(farm.reminder_time.slice(0, 2));
   const today = farmDate(now, farm.timezone);
@@ -90,8 +90,13 @@ async function runFarm(farm: { id: string; timezone: string; reminder_time: stri
     const { data: hands } = await db.from('farm_members').select('name, phone, lang')
       .eq('farm_id', farm.id).eq('role', 'hand').eq('gets_reminders', true);
     for (const h of hands ?? []) {
+      // Someone on more than one farm gets one reminder per farm, each naming its farm. The approved
+      // template has one slot (the name), so the farm goes there too: "Kemi (Bello Farms)".
+      const { count } = await db.from('farm_members').select('id', { count: 'exact', head: true }).eq('phone', h.phone);
+      const farmName = (count ?? 1) > 1 ? farm.name : null;
       const first = h.name.split(' ')[0];
-      await channel.notify(h.phone, say.reminder(h.lang, first), { name: 'ff_log_reminder', params: [first] });
+      await channel.notify(h.phone, say.reminder(h.lang, first, farmName),
+        { name: 'ff_log_reminder', params: [farmName ? `${first} (${farmName})` : first] }, farm.id);
       result.reminders++;
     }
 
@@ -124,8 +129,7 @@ Deno.serve(async (req) => {
   if (ok !== true) return new Response('forbidden', { status: 403 });
 
   const now = new Date();
-  const whatsapp = await checkWhatsApp(db);
-  const { data: farms, error } = await db.from('farms').select('id, timezone, reminder_time, feed_bag_kg');
+  const { data: farms, error } = await db.from('farms').select('id, name, timezone, reminder_time, feed_bag_kg');
   if (error) return new Response(error.message, { status: 500 });
 
   const results = [];

@@ -6,14 +6,26 @@ import type { AlertDraft, DayLog, MatchedEntry, ParseResult } from '../supabase/
 
 const HAND = '2348011111111';
 const OWNER = '2348022222222';
+/** Kemi works on two farms: Adeyemi Farms (House 1, House 2) and Bello Farms (Pen A, House 2). */
+const KEMI = '2348033333333';
 
 function makeFarm() {
   const members: Member[] = [
     { id: 'm-hand', farmId: 'f1', name: 'Musa', phone: HAND, role: 'hand', lang: 'en' },
-    { id: 'm-owner', farmId: 'f1', name: 'Mrs Adeyemi', phone: OWNER, role: 'owner', lang: 'en' }
+    { id: 'm-owner', farmId: 'f1', name: 'Mrs Adeyemi', phone: OWNER, role: 'owner', lang: 'en' },
+    { id: 'm-kemi-1', farmId: 'f1', name: 'Kemi', phone: KEMI, role: 'hand', lang: 'en' },
+    { id: 'm-kemi-2', farmId: 'f2', name: 'Kemi', phone: KEMI, role: 'hand', lang: 'en' }
   ];
   const houses = [{ id: 'h1', name: 'House 1' }, { id: 'h2', name: 'House 2' }];
-  const pendings: (Pending & { memberId: string; state: string })[] = [];
+  const farms: Record<string, { name: string; houses: { id: string; name: string }[] }> = {
+    f1: { name: 'Adeyemi Farms', houses },
+    f2: { name: 'Bello Farms', houses: [{ id: 'h3', name: 'Pen A' }, { id: 'h4', name: 'House 2' }] }
+  };
+  /** Messages the bot sent about one farm (a reminder, say), by WhatsApp message id. */
+  const messageFarms: Record<string, string> = {};
+  const photos: string[] = [];
+  let parses = 0;
+  const pendings: (Pending & { state: string })[] = [];
   const logs: { houseId: string; logDate: string; entry: MatchedEntry; feedKg: number | null }[] = [];
   const alerts: AlertDraft[] = [];
   const deletions: { phone: string; memberId: string | null }[] = [];
@@ -33,12 +45,18 @@ function makeFarm() {
       ],
       openAlerts: []
     }),
-    findMember: async (phone) => members.find((m) => m.phone === phone) ?? null,
-    farm: async () => ({ id: 'f1', name: 'Adeyemi Farms', timezone: 'Africa/Lagos', feedBagKg: 25 }),
-    houses: async () => houses,
+    findMembers: async (phone) => members.filter((m) => m.phone === phone),
+    farm: async (id) => ({ id, name: farms[id].name, timezone: 'Africa/Lagos', feedBagKg: 25 }),
+    houses: async (id) => farms[id].houses,
     setMemberLang: async (id, lang) => { members.find((m) => m.id === id)!.lang = lang; },
-    openPending: async (memberId) =>
-      [...pendings].reverse().find((p) => p.memberId === memberId && (p.state === 'awaiting_confirm' || p.state === 'fixing')) ?? null,
+    openPending: async (memberIds) =>
+      [...pendings].reverse().find((p) => memberIds.includes(p.memberId) && ['awaiting_confirm', 'fixing', 'choosing_farm'].includes(p.state)) ?? null,
+    createFarmChoice: async (p) => {
+      const id = `p${pendings.length + 1}`;
+      pendings.push({ id, memberId: p.memberId, status: 'choosing_farm', state: 'choosing_farm', entries: [], lang: p.lang, logDate: p.logDate, source: p.choice.source, transcript: p.choice.transcript, choice: p.choice });
+      return id;
+    },
+    farmOfMessage: async (id) => messageFarms[id] ?? null,
     createPending: async (p) => {
       const id = `p${pendings.length + 1}`;
       pendings.push({ id, memberId: p.memberId, status: 'awaiting_confirm', state: 'awaiting_confirm', entries: p.entries, lang: p.lang, logDate: p.logDate, source: p.source, transcript: p.transcript });
@@ -67,18 +85,19 @@ function makeFarm() {
       alerts.push(...fresh);
       return fresh;
     },
-    alertRecipients: async () => members.filter((m) => m.role !== 'hand').map((m) => ({ phone: m.phone, lang: m.lang })),
-    savePhoto: async () => 'f1/2026-12-07/photo.jpg',
+    alertRecipients: async (farmId) => members.filter((m) => m.farmId === farmId && m.role !== 'hand').map((m) => ({ phone: m.phone, lang: m.lang })),
+    savePhoto: async (farmId) => { photos.push(farmId); return `${farmId}/2026-12-07/photo.jpg`; },
     requestDeletion: async (phone, memberId) => { deletions.push({ phone, memberId }); },
     saveTranscript: async (messageId, transcript) => { transcripts[messageId] = transcript; }
   };
-  return { members, pendings, logs, alerts, deletions, transcripts, store };
+  return { members, pendings, logs, alerts, deletions, transcripts, store, messageFarms, photos, parseCount: () => parses, countParse: () => { parses++; } };
 }
 
 /** A stand-in for the language model: reads "House N, X dead, Y bags, Z eggs" in English or Pidgin. */
 function fakeParse(text: string): ParseResult {
   const t = text.toLowerCase();
-  const house = t.match(/house (\w+)/)?.[1];
+  const pen = t.match(/\b(house|pen) (\w+)/);
+  const house = pen ? `${pen[1] === 'pen' ? 'Pen' : 'House'} ${pen[1] === 'pen' ? pen[2].toUpperCase() : pen[2]}` : undefined;
   const dead = t.match(/(\d+) (?:birds )?(?:dead|die)/)?.[1];
   const bags = t.match(/(\d+) bags?/)?.[1];
   const eggs = t.match(/(?:eggs (?:na )?)?(\d+) eggs|eggs (?:na )?(\d+)/);
@@ -88,7 +107,7 @@ function fakeParse(text: string): ParseResult {
     lang: pidgin ? 'pcm' : 'en',
     unclear: [],
     entries: [{
-      houseLabel: house ? `House ${house}` : null,
+      houseLabel: house ?? null,
       dead: dead ? Number(dead) : null,
       feedBags: bags ? Number(bags) : null,
       feedKg: null, waterLitres: null,
@@ -117,7 +136,7 @@ describe('WhatsApp conversation', () => {
       },
       reader: {
         transcribe: async () => 'House 2, 5 birds die today, we give 4 bags feed, eggs na 310',
-        parse: async (text) => fakeParse(text),
+        parse: async (text) => { farm.countParse(); return fakeParse(text); },
         answer: async (question, facts) => { asked.push({ question, facts }); return 'House 2 logged today ✅'; }
       },
       now: () => new Date('2026-12-07T17:30:00Z') // 18:30 in Lagos
@@ -280,6 +299,71 @@ describe('WhatsApp conversation', () => {
     deps.reader.transcribe = async () => '';
     await handleInbound({ phone: HAND, kind: 'audio', mediaId: 'a4', messageId: 'wamid.2' }, deps);
     expect(farm.transcripts['wamid.2']).toBe('(nothing heard)');
+  });
+
+  describe('one number on two farms ("which farm?")', () => {
+    it('goes straight to the only farm with that pen, and names the farm in the read-back', async () => {
+      await handleInbound({ phone: KEMI, kind: 'text', text: 'Pen A, 3 dead, 2 bags feed' }, deps);
+      expect(last()).toEqual({ to: KEMI, text: 'Bello Farms · Pen A: 3 dead, 2 bags feed.\nCorrect? Reply 1 Yes, 2 Fix.' });
+      await handleInbound({ phone: KEMI, kind: 'text', text: '1' }, deps);
+      expect(farm.logs.map((l) => l.houseId)).toEqual(['h3']);
+    });
+
+    it('asks which farm when the pen is on both, reads the message only once, and saves to the farm chosen', async () => {
+      await handleInbound({ phone: KEMI, kind: 'text', text: 'House 2, 5 dead, 4 bags feed' }, deps);
+      expect(last().text).toBe('Which farm is this for? Reply 1 Adeyemi Farms, 2 Bello Farms.');
+      expect(farm.logs).toHaveLength(0);
+
+      await handleInbound({ phone: KEMI, kind: 'text', text: '2' }, deps);
+      expect(last().text).toBe('Bello Farms · House 2: 5 dead, 4 bags feed.\nCorrect? Reply 1 Yes, 2 Fix.');
+      expect(farm.parseCount()).toBe(1);
+
+      await handleInbound({ phone: KEMI, kind: 'text', text: '1' }, deps);
+      expect(farm.logs.map((l) => l.houseId)).toEqual(['h4']);
+    });
+
+    it('takes the farm name as an answer, and asks again for anything that is not a farm', async () => {
+      await handleInbound({ phone: KEMI, kind: 'text', text: 'House 2, 1 dead' }, deps);
+      await handleInbound({ phone: KEMI, kind: 'text', text: 'yes' }, deps);
+      expect(last().text).toBe('Which farm is this for? Reply 1 Adeyemi Farms, 2 Bello Farms.');
+      await handleInbound({ phone: KEMI, kind: 'text', text: 'adeyemi' }, deps);
+      expect(last().text).toBe('Adeyemi Farms · House 2: 1 dead.\nCorrect? Reply 1 Yes, 2 Fix.');
+    });
+
+    it('a reply to a farm\'s reminder is for that farm', async () => {
+      farm.messageFarms['wamid.reminder-f1'] = 'f1';
+      await handleInbound({ phone: KEMI, kind: 'text', text: 'House 2, 1 dead', contextId: 'wamid.reminder-f1' }, deps);
+      expect(last().text).toBe('Adeyemi Farms · House 2: 1 dead.\nCorrect? Reply 1 Yes, 2 Fix.');
+    });
+
+    it('keeps a correction after "2 Fix" on the farm being fixed', async () => {
+      await handleInbound({ phone: KEMI, kind: 'text', text: 'Pen A, 3 dead, 2 bags feed' }, deps);
+      await handleInbound({ phone: KEMI, kind: 'text', text: '2' }, deps);
+      await handleInbound({ phone: KEMI, kind: 'text', text: 'sorry, 4 dead' }, deps);
+      expect(last().text).toBe('Bello Farms · Pen A: 4 dead, 2 bags feed.\nCorrect? Reply 1 Yes, 2 Fix.');
+    });
+
+    it('asks which farm a photo is for before keeping it', async () => {
+      await handleInbound({ phone: KEMI, kind: 'image', mediaId: 'img1' }, deps);
+      expect(last().text).toBe('Which farm is this for? Reply 1 Adeyemi Farms, 2 Bello Farms.');
+      expect(farm.photos).toEqual([]);
+      await handleInbound({ phone: KEMI, kind: 'text', text: '1' }, deps);
+      expect(farm.photos).toEqual(['f1']);
+      expect(last().text).toBe('Photo saved ✅ Send a voice note to say what it shows.');
+    });
+
+    it('cancels the question on "cancel"', async () => {
+      await handleInbound({ phone: KEMI, kind: 'text', text: 'House 2, 1 dead' }, deps);
+      await handleInbound({ phone: KEMI, kind: 'text', text: 'cancel' }, deps);
+      expect(last().text).toBe("Cancelled. Send it again when you're ready.");
+      await handleInbound({ phone: KEMI, kind: 'text', text: '1' }, deps);
+      expect(last().text).not.toContain('Correct?');
+    });
+
+    it('never names the farm for someone on one farm', async () => {
+      await handleInbound({ phone: HAND, kind: 'text', text: 'House 2, 1 dead' }, deps);
+      expect(last().text).toBe('House 2: 1 dead.\nCorrect? Reply 1 Yes, 2 Fix.');
+    });
   });
 });
 

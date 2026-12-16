@@ -19,14 +19,12 @@ function check<T>(res: { data: T; error: { message: string } | null }, what: str
 
 export function supabaseStore(db: SupabaseClient): Store {
   return {
-    async findMember(phone) {
-      // If a number belongs to more than one farm, the oldest membership wins for now.
+    async findMembers(phone) {
       const rows = check(
-        await db.from('farm_members').select('id, farm_id, name, phone, role, lang').eq('phone', phone).order('created_at').limit(1),
-        'find member'
-      );
-      const m = rows?.[0];
-      return m ? ({ id: m.id, farmId: m.farm_id, name: m.name, phone: m.phone, role: m.role, lang: m.lang } as Member) : null;
+        await db.from('farm_members').select('id, farm_id, name, phone, role, lang').eq('phone', phone).order('created_at'),
+        'find members'
+      ) ?? [];
+      return rows.map((m) => ({ id: m.id, farmId: m.farm_id, name: m.name, phone: m.phone, role: m.role, lang: m.lang }) as Member);
     },
 
     async farm(farmId) {
@@ -42,20 +40,20 @@ export function supabaseStore(db: SupabaseClient): Store {
       check(await db.from('farm_members').update({ lang }).eq('id', memberId), 'set language');
     },
 
-    async openPending(memberId) {
+    async openPending(memberIds) {
       const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
       const rows = check(
         await db.from('pending_entries')
-          .select('id, status, parsed, lang, log_date, source, transcript')
-          .eq('member_id', memberId).in('status', ['awaiting_confirm', 'fixing']).gte('created_at', since)
+          .select('id, member_id, status, parsed, lang, log_date, source, transcript')
+          .in('member_id', memberIds).in('status', ['awaiting_confirm', 'fixing', 'choosing_farm']).gte('created_at', since)
           .order('created_at', { ascending: false }).limit(1),
         'open pending'
       );
       const p = rows?.[0];
       if (!p) return null;
       return {
-        id: p.id, status: p.status, entries: p.parsed.matched as MatchedEntry[], lang: p.lang,
-        logDate: p.log_date, source: p.source, transcript: p.transcript
+        id: p.id, memberId: p.member_id, status: p.status, entries: (p.parsed.matched ?? []) as MatchedEntry[], lang: p.lang,
+        logDate: p.log_date, source: p.source, transcript: p.transcript, choice: p.parsed.choice ?? undefined
       } as Pending;
     },
 
@@ -68,6 +66,24 @@ export function supabaseStore(db: SupabaseClient): Store {
         'create pending'
       );
       return row.id as string;
+    },
+
+    async createFarmChoice(p) {
+      const row = check(
+        await db.from('pending_entries').insert({
+          farm_id: p.farmId, member_id: p.memberId, status: 'choosing_farm', source: p.choice.source,
+          raw_text: p.choice.source === 'whatsapp_text' ? p.choice.text : null, transcript: p.choice.transcript,
+          parsed: { choice: p.choice }, lang: p.lang, log_date: p.logDate
+        }).select('id').single(),
+        'create farm choice'
+      );
+      return row.id as string;
+    },
+
+    async farmOfMessage(waMessageId) {
+      const { data } = await db.from('wa_messages').select('farm_id')
+        .eq('wa_message_id', waMessageId).eq('direction', 'out').maybeSingle();
+      return (data?.farm_id as string | null) ?? null;
     },
 
     async setPendingStatus(id, status) {
