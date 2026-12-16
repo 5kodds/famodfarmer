@@ -32,6 +32,8 @@ export interface WaMessage {
   image?: { id: string; caption?: string };
   interactive?: { button_reply?: { title: string }; list_reply?: { title: string } };
   button?: { text: string };
+  /** Present when the farm hand used WhatsApp's "reply" on one of our messages. */
+  context?: { id: string };
 }
 
 /** Pull the incoming messages out of a webhook payload (status updates are skipped). */
@@ -43,7 +45,7 @@ export function messagesFrom(payload: unknown): WaMessage[] {
 }
 
 export function toInbound(m: WaMessage): Inbound {
-  return { ...inboundOf(m), messageId: m.id } as Inbound;
+  return { ...inboundOf(m), messageId: m.id, contextId: m.context?.id } as Inbound;
 }
 
 function inboundOf(m: WaMessage): Inbound {
@@ -125,8 +127,11 @@ export async function sendLoginCode(db: SupabaseClient, phone: string, code: str
 }
 
 export function whatsappChannel(db: SupabaseClient): Channel {
-  const log = async (phone: string, kind: string, text: string, id: string | null, payload?: unknown) => {
-    await db.from('wa_messages').insert({ direction: 'out', phone, kind, body: text, wa_message_id: id, payload: payload ?? null });
+  // The farm is recorded so a reply to this message (e.g. to a reminder) can be matched to its farm.
+  const log = async (phone: string, kind: string, text: string, id: string | null, payload?: unknown, farmId?: string) => {
+    await db.from('wa_messages').insert({
+      direction: 'out', phone, kind, body: text, wa_message_id: id, payload: payload ?? null, farm_id: farmId ?? null
+    });
   };
 
   const inWindow = async (phone: string) => {
@@ -135,22 +140,22 @@ export function whatsappChannel(db: SupabaseClient): Channel {
   };
 
   return {
-    async reply(phone, text) {
+    async reply(phone, text, farmId) {
       const id = await send({ to: phone, type: 'text', text: { body: text, preview_url: false } });
-      await log(phone, 'text', text, id);
+      await log(phone, 'text', text, id, undefined, farmId);
     },
 
-    async notify(phone, text, template) {
+    async notify(phone, text, template, farmId) {
       if (await inWindow(phone)) {
         const id = await send({ to: phone, type: 'text', text: { body: text, preview_url: false } });
-        await log(phone, 'text', text, id);
+        await log(phone, 'text', text, id, undefined, farmId);
         return;
       }
       const id = await sendTemplate(phone, {
         name: template.name,
         components: [{ type: 'body', parameters: template.params.map((t) => ({ type: 'text', text: t.slice(0, 1000) })) }]
       });
-      await log(phone, `template:${template.name}`, text, id, template);
+      await log(phone, `template:${template.name}`, text, id, template, farmId);
     },
 
     async download(mediaId) {

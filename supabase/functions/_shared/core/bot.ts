@@ -34,26 +34,53 @@ export type Source = 'whatsapp_voice' | 'whatsapp_text' | 'app_form';
 
 export interface Pending {
   id: string;
-  status: 'awaiting_confirm' | 'fixing';
+  memberId: string;
+  status: 'awaiting_confirm' | 'fixing' | 'choosing_farm';
   entries: MatchedEntry[];
   lang: Lang;
   logDate: string;
   source: Source;
   transcript: string | null;
+  /** Set while the bot waits for someone on more than one farm to say which farm a message is for. */
+  choice?: FarmChoice;
+}
+
+/** One of the farms a number belongs to, offered as "1 Adeyemi Farms, 2 Bello Farms". */
+export interface FarmOption {
+  memberId: string;
+  farmId: string;
+  farmName: string;
+}
+
+/** A message held back until its sender says which farm it is for. */
+export interface FarmChoice {
+  kind: 'log' | 'question' | 'photo';
+  text: string | null;
+  source: Source;
+  transcript: string | null;
+  /** The numbers, already read once, so choosing a farm doesn't read the message again. */
+  parsed: ParseResult | null;
+  mediaId: string | null;
+  options: FarmOption[];
 }
 
 export interface Store {
-  findMember(phone: string): Promise<Member | null>;
+  /** Every farm this number is on (one membership per farm), oldest first. */
+  findMembers(phone: string): Promise<Member[]>;
   farm(farmId: string): Promise<Farm>;
   houses(farmId: string): Promise<House[]>;
   setMemberLang(memberId: string, lang: Lang): Promise<void>;
-  /** The member's latest unresolved entry from the last 24 hours, if any. */
-  openPending(memberId: string): Promise<Pending | null>;
+  /** The latest unresolved entry from the last 24 hours across these memberships, if any. */
+  openPending(memberIds: string[]): Promise<Pending | null>;
   createPending(p: {
     farmId: string; memberId: string; source: Source; rawText: string | null; transcript: string | null;
     parsed: ParseResult; entries: MatchedEntry[]; lang: Lang; logDate: string; replaces: string | null;
   }): Promise<string>;
+  /** Holds a message while its sender says which farm it is for. */
+  createFarmChoice(p: { farmId: string; memberId: string; lang: Lang; logDate: string; choice: FarmChoice }): Promise<string>;
   setPendingStatus(id: string, status: 'fixing' | 'confirmed' | 'discarded'): Promise<void>;
+  /** The farm a message we sent was about (a reminder, an alert, a read-back), when we recorded one. */
+  farmOfMessage(waMessageId: string): Promise<string | null>;
   activeFlock(houseId: string): Promise<Flock | null>;
   /** Saves (or replaces) the house's log for the day. */
   saveLog(log: {
@@ -78,10 +105,10 @@ export interface Store {
 }
 
 export interface Channel {
-  /** A free-form reply. Inside WhatsApp's 24-hour window this always delivers. */
-  reply(phone: string, text: string): Promise<void>;
+  /** A free-form reply. Inside WhatsApp's 24-hour window this always delivers. `farmId` is recorded with it. */
+  reply(phone: string, text: string, farmId?: string): Promise<void>;
   /** A message the farm didn't ask for (alerts, reminders): text inside the window, else an approved template. */
-  notify(phone: string, text: string, template: { name: string; params: string[] }): Promise<void>;
+  notify(phone: string, text: string, template: { name: string; params: string[] }, farmId?: string): Promise<void>;
   download(mediaId: string): Promise<{ bytes: Uint8Array; mime: string }>;
 }
 
@@ -99,7 +126,11 @@ export type Inbound = (
   /** Emoji reactions, read receipts and the like: no reply. */
   | { phone: string; kind: 'reaction' }
   | { phone: string; kind: 'other' }
-) & { messageId?: string };
+) & {
+  messageId?: string;
+  /** The message this one replies to (WhatsApp's "reply" feature), e.g. a reminder. */
+  contextId?: string;
+};
 
 export interface Deps {
   store: Store;
@@ -116,44 +147,58 @@ export function farmDate(now: Date, timezone: string): string {
 export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
   const { store, channel } = deps;
   if (msg.kind === 'reaction') return;
-  const member = await store.findMember(msg.phone);
+  const members = await store.findMembers(msg.phone);
+  const first = members[0] ?? null;
 
   // Anyone, on a farm or not, can ask for their data to be deleted.
   if (msg.kind === 'text' && say.classifyReply(msg.text) === 'delete') {
-    await store.requestDeletion(msg.phone, member?.id ?? null);
-    await channel.reply(msg.phone, say.deletionReceived(member?.lang ?? 'en'));
+    await store.requestDeletion(msg.phone, first?.id ?? null);
+    await channel.reply(msg.phone, say.deletionReceived(first?.lang ?? 'en'));
     return;
   }
 
-  if (!member) {
+  if (!first) {
     await channel.reply(msg.phone, say.unknownNumber());
     return;
   }
-  const farm = await store.farm(member.farmId);
-  const today = farmDate((deps.now ?? (() => new Date()))(), farm.timezone);
-  const lang = member.lang;
 
   if (msg.kind === 'other') {
-    await channel.reply(msg.phone, say.help(lang));
+    await channel.reply(msg.phone, say.help(first.lang));
     return;
   }
 
-  if (msg.kind === 'image') {
-    const media = await channel.download(msg.mediaId);
-    await store.savePhoto(farm.id, today, media.bytes, media.mime);
-    if (msg.caption && msg.caption.trim()) {
-      await readAndAsk(msg.caption, 'whatsapp_text', null, member, farm, today, deps);
-    } else {
-      await channel.reply(msg.phone, say.photoSaved(lang));
-    }
-    return;
-  }
+  let pending = await store.openPending(members.map((m) => m.id));
+  const memberOf = (id: string) => members.find((m) => m.id === id) ?? first;
 
   if (msg.kind === 'text') {
     const intent = say.classifyReply(msg.text);
-    const pending = await store.openPending(member.id);
+
+    // Waiting for "which farm?": a number or a farm name answers it.
+    if (pending?.status === 'choosing_farm' && pending.choice) {
+      const options = pending.choice.options;
+      const pick = say.pickFarm(msg.text, options.map((o) => o.farmName));
+      if (pick !== null) {
+        await store.setPendingStatus(pending.id, 'discarded');
+        const member = memberOf(options[pick].memberId);
+        return act(pending.choice, member, await store.farm(member.farmId), pending.choice.parsed, true, deps);
+      }
+      if (intent === 'cancel') {
+        await store.setPendingStatus(pending.id, 'discarded');
+        await channel.reply(msg.phone, say.discarded(pending.lang));
+        return;
+      }
+      if (intent !== 'other') {
+        await channel.reply(msg.phone, say.askFarm(pending.lang, options.map((o) => o.farmName)));
+        return;
+      }
+      // Something new instead: drop the question and read the new message.
+      await store.setPendingStatus(pending.id, 'discarded');
+      pending = null;
+    }
+
     if (pending && pending.status === 'awaiting_confirm') {
-      if (intent === 'yes') return confirm(pending, member, farm, deps);
+      const member = memberOf(pending.memberId);
+      if (intent === 'yes') return confirm(pending, member, await store.farm(member.farmId), deps);
       if (intent === 'fix') {
         await store.setPendingStatus(pending.id, 'fixing');
         await channel.reply(msg.phone, say.askFix(pending.lang));
@@ -166,15 +211,18 @@ export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
       return;
     }
     if (intent !== 'other') {
-      await channel.reply(msg.phone, say.help(lang));
+      await channel.reply(msg.phone, say.help(first.lang));
       return;
     }
-    if (member.role !== 'hand' && isQuestion(msg.text)) {
-      await answerQuestion(msg.text, member, farm, today, deps);
-      return;
+    if (members.some((m) => m.role !== 'hand') && isQuestion(msg.text)) {
+      return route({ kind: 'question', text: msg.text, source: 'whatsapp_text', transcript: null, mediaId: null }, members, pending, msg.contextId, deps);
     }
-    await readAndAsk(msg.text, 'whatsapp_text', null, member, farm, today, deps);
-    return;
+    return route({ kind: 'log', text: msg.text, source: 'whatsapp_text', transcript: null, mediaId: null }, members, pending, msg.contextId, deps);
+  }
+
+  if (msg.kind === 'image') {
+    const caption = msg.caption?.trim() ? msg.caption : null;
+    return route({ kind: 'photo', text: caption, source: 'whatsapp_text', transcript: null, mediaId: msg.mediaId }, members, pending, msg.contextId, deps);
   }
 
   // Voice note
@@ -187,10 +235,81 @@ export async function handleInbound(msg: Inbound, deps: Deps): Promise<void> {
   }
   if (msg.messageId) await store.saveTranscript(msg.messageId, transcript || '(nothing heard)');
   if (!transcript) {
-    await channel.reply(msg.phone, say.couldNotHear(lang));
+    await channel.reply(msg.phone, say.couldNotHear(first.lang));
     return;
   }
-  await readAndAsk(transcript, 'whatsapp_voice', transcript, member, farm, today, deps);
+  return route({ kind: 'log', text: transcript, source: 'whatsapp_voice', transcript, mediaId: null }, members, pending, msg.contextId, deps);
+}
+
+type Content = Pick<FarmChoice, 'kind' | 'text' | 'source' | 'transcript' | 'mediaId'>;
+
+/**
+ * Works out which farm a message is for, then acts on it. Someone on one farm never gets asked.
+ * Someone on two or more: a correction stays on the farm being fixed; a reply to a reminder (or any
+ * message about one farm) goes to that farm; pen names that fit only one farm decide it; otherwise
+ * the bot asks "Which farm is this for?" and never guesses.
+ */
+async function route(c: Content, members: Member[], pending: Pending | null, contextId: string | undefined, deps: Deps): Promise<void> {
+  const { store, channel } = deps;
+  const first = members[0];
+  const now = (deps.now ?? (() => new Date()))();
+  const many = members.length > 1;
+
+  let member: Member | null = many ? null : first;
+  if (!member && pending?.status === 'fixing') member = members.find((m) => m.id === pending.memberId) ?? null;
+  if (!member && contextId) {
+    const farmId = await store.farmOfMessage(contextId);
+    member = members.find((m) => m.farmId === farmId) ?? null;
+  }
+  if (!member && c.kind === 'question') {
+    const askers = members.filter((m) => m.role !== 'hand');
+    if (askers.length === 1) member = askers[0];
+  }
+
+  // Read the numbers once, against every farm's pens, and see which farm they fit.
+  let parsed: ParseResult | null = null;
+  if (!member && c.text && c.kind !== 'question') {
+    const today = farmDate(now, (await store.farm(first.farmId)).timezone);
+    const pens = await Promise.all(members.map(async (m) => ({ m, houses: await store.houses(m.farmId) })));
+    parsed = await deps.reader.parse(c.text, [...new Set(pens.flatMap((p) => p.houses.map((h) => h.name)))], today);
+    if (parsed.entries.length === 0 && c.kind === 'log') {
+      if (parsed.lang !== first.lang) for (const m of members) await store.setMemberLang(m.id, parsed.lang);
+      await channel.reply(first.phone, say.nothingFound(parsed.lang));
+      return;
+    }
+    const entries = parsed.entries;
+    const fits = pens.filter((p) => entries.length > 0 && entries.every((e) => e.houseLabel && matchHouse(e.houseLabel, p.houses)));
+    if (fits.length === 1) member = fits[0].m;
+  }
+
+  if (!member) {
+    const farms = await Promise.all(members.map((m) => store.farm(m.farmId)));
+    const options = members.map((m, i) => ({ memberId: m.id, farmId: m.farmId, farmName: farms[i].name }));
+    const lang = parsed?.lang ?? first.lang;
+    if (pending) await store.setPendingStatus(pending.id, 'discarded');
+    await store.createFarmChoice({
+      farmId: first.farmId, memberId: first.id, lang, logDate: farmDate(now, farms[0].timezone),
+      choice: { ...c, parsed, options }
+    });
+    await channel.reply(first.phone, say.askFarm(lang, options.map((o) => o.farmName)));
+    return;
+  }
+  return act(c, member, await store.farm(member.farmId), parsed, many, deps);
+}
+
+/** The farm is known: answer the question, keep the photo, or read the numbers back. */
+async function act(c: Content, member: Member, farm: Farm, parsed: ParseResult | null, many: boolean, deps: Deps): Promise<void> {
+  const today = farmDate((deps.now ?? (() => new Date()))(), farm.timezone);
+  if (c.kind === 'question') return answerQuestion(c.text ?? '', member, farm, today, deps);
+  if (c.kind === 'photo' && c.mediaId) {
+    const media = await deps.channel.download(c.mediaId);
+    await deps.store.savePhoto(farm.id, today, media.bytes, media.mime);
+    if (!c.text) {
+      await deps.channel.reply(member.phone, say.photoSaved(member.lang), farm.id);
+      return;
+    }
+  }
+  return readAndAsk(c.text ?? '', c.source, c.transcript, member, farm, today, deps, parsed, many ? farm.name : null);
 }
 
 /** "Ask your farm": code gathers the facts, the AI words the answer. Nothing is saved. */
@@ -211,11 +330,14 @@ async function answerQuestion(question: string, member: Member, farm: Farm, toda
 /** Read the numbers, match the houses, and send the read-back for a yes or a fix. */
 async function readAndAsk(
   text: string, source: Source, transcript: string | null,
-  member: Member, farm: Farm, today: string, deps: Deps
+  member: Member, farm: Farm, today: string, deps: Deps,
+  alreadyRead: ParseResult | null = null,
+  /** The farm's name, shown first in the read-back when the sender is on more than one farm. */
+  farmLabel: string | null = null
 ): Promise<void> {
   const { store, channel, reader } = deps;
   const houses = await store.houses(farm.id);
-  const parsed = await reader.parse(text, houses.map((h) => h.name), today);
+  const parsed = alreadyRead ?? await reader.parse(text, houses.map((h) => h.name), today);
   const lang = parsed.lang;
   if (lang !== member.lang) await store.setMemberLang(member.id, lang);
 
@@ -226,7 +348,7 @@ async function readAndAsk(
 
   // After "2 Fix", a correction like "not beds, two chickens died" often names no pen and only the number that
   // was wrong. With one pen in the rejected read-back, keep that pen and the numbers not said again.
-  const previous = await store.openPending(member.id);
+  const previous = await store.openPending([member.id]);
   const correcting = previous?.status === 'fixing' && previous.entries.length === 1 && parsed.entries.length === 1
     ? previous.entries[0]
     : null;
@@ -259,7 +381,7 @@ async function readAndAsk(
     farmId: farm.id, memberId: member.id, source, rawText: source === 'whatsapp_text' ? text : null, transcript,
     parsed, entries: matched, lang, logDate: today, replaces: previous?.id ?? null
   });
-  await channel.reply(member.phone, say.readBack(matched, lang, parsed.unclear));
+  await channel.reply(member.phone, say.readBack(matched, lang, parsed.unclear, farmLabel), farm.id);
 }
 
 /** The farm hand said yes: save each house's log, run the alert rules, tell the owner. */
@@ -310,7 +432,7 @@ export async function tellOwners(alerts: AlertDraft[], member: Member, farm: Far
   for (const r of recipients) {
     if (r.phone === member.phone) continue;
     for (const a of alerts) {
-      await deps.channel.notify(r.phone, say.ownerAlert(a), { name: 'ff_alert', params: [a.title, a.body] });
+      await deps.channel.notify(r.phone, say.ownerAlert(a), { name: 'ff_alert', params: [a.title, a.body] }, farm.id);
     }
   }
 }
