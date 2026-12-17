@@ -7,7 +7,7 @@ import { serviceClient, supabaseStore } from '../_shared/supabase-store.ts';
 import { whatsappChannel } from '../_shared/whatsapp.ts';
 
 const db = serviceClient();
-const deps = { store: supabaseStore(db), channel: whatsappChannel(db) };
+const deps = { store: supabaseStore(db), channel: whatsappChannel(db, 'app-log') };
 
 // The app runs on another origin (GitHub Pages), so the browser asks first.
 const CORS = {

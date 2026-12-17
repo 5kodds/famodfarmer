@@ -51,3 +51,21 @@ describe('sign-in code message', () => {
     expect(text.split('\n').length).toBeLessThanOrEqual(3);
   });
 });
+
+describe('Sign-in screen helpers', async () => {
+  const { codeProblem, phoneFromLink } = await import('../src/screens/SignIn.tsx');
+  const { messageUsFirst, whatsappDown } = await import('../supabase/functions/_shared/core/messages.ts');
+
+  it('recognises the hook\'s "send hi first" and "WhatsApp is down" answers', () => {
+    expect(codeProblem(messageUsFirst())).toBe('message_us_first');
+    expect(codeProblem(`Error: ${whatsappDown()}`)).toBe('whatsapp_down');
+    expect(codeProblem('Error sending SMS')).toBe('other');
+    expect(codeProblem(undefined)).toBe('other');
+  });
+
+  it('fills in the number from the welcome link, and only a valid Nigerian number', () => {
+    expect(phoneFromLink('?phone=2348099999999')).toBe('08099999999');
+    expect(phoneFromLink('?phone=12345')).toBe('');
+    expect(phoneFromLink('')).toBe('');
+  });
+});

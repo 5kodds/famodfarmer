@@ -90,13 +90,25 @@ export function photoSaved(lang: Lang): string {
 /** Where farms sign up. */
 export const APP_URL = 'https://5kodds.github.io/famodfarmer/';
 
-export function unknownNumber(): string {
-  return "👋 This number isn't on FamodFarmer yet.\nWork on a farm? Ask the owner to add you.\nOwn a farm? Set it up free: " + APP_URL;
+/**
+ * The first reply to a number that isn't on a farm yet, usually someone who just sent "hi" to start setting one up.
+ * Their "hi" is what lets us send them a sign-in code for the next 24 hours, so the link (with their number filled
+ * in) says to come back today.
+ */
+export function unknownNumber(phone: string): string {
+  return '👋 Welcome to FamodFarmer. Your sign-up has started.\n' +
+    `Open this link today and tap Send code. Your code will come here: ${APP_URL}?phone=${phone.replace(/\D/g, '')}\n` +
+    'Work on a farm? Ask your farm owner to add this number.';
 }
 
-/** The sign-in hook's answer to a new number that hasn't messaged the bot. */
+/** The sign-in hook's answer to a new number that hasn't messaged the bot in the last 24 hours. */
 export function messageUsFirst(): string {
-  return 'To set up a new farm, first send "hi" to FamodFarmer on WhatsApp, then ask for the code again.';
+  return 'First send "hi" to FamodFarmer on WhatsApp and wait for our welcome message. Then tap Send code again.';
+}
+
+/** The sign-in hook's answer while WhatsApp is down (health.ts), instead of a code that would never arrive. */
+export function whatsappDown(): string {
+  return "WhatsApp isn't working for us right now, so we can't send codes. We're fixing it, and your farm records are safe. Please try again later.";
 }
 
 /** `farmName` is added for someone on more than one farm; each farm sends its own reminder. */
@@ -130,10 +142,21 @@ export function pickFarm(text: string, farmNames: string[]): number | null {
   return hits.length === 1 ? hits[0].i : null;
 }
 
-export function help(lang: Lang): string {
+/**
+ * The answer to "hi" (or anything that isn't a log) from someone already on a farm. Farm hands get how to log;
+ * owners and managers, who mostly use the app, get the link to sign in.
+ */
+export function greeting(lang: Lang, name: string, farmNames: string[], role: 'owner' | 'manager' | 'hand'): string {
+  const farmName = farmNames.length <= 1 ? (farmNames[0] ?? 'your farm')
+    : `${farmNames.slice(0, -1).join(', ')} and ${farmNames[farmNames.length - 1]}`;
+  if (role === 'hand') {
+    return lang === 'pcm'
+      ? `👋 Hello ${name}, you dey for ${farmName}.\nEvery evening I go remind you to send one voice note: pen, how many die, feed and eggs.\nI go read am back make you confirm.`
+      : `👋 Hello ${name}, you're on ${farmName}.\nEach evening I'll remind you to send one voice note: pen, deaths, feed and eggs.\nI'll read it back for you to confirm.`;
+  }
   return lang === 'pcm'
-    ? 'Na FamodFarmer be this. Every evening I go remind you to send one voice note: pen, how many die, feed and eggs. I go read am back make you confirm.'
-    : 'This is FamodFarmer. Each evening I\'ll remind you to send one voice note: pen, deaths, feed and eggs. I\'ll read it back for you to confirm.';
+    ? `👋 Welcome back, ${name}. This number don dey for ${farmName}.\nSign in to see your records and alerts: ${APP_URL}\nTo log, send voice note: pen, how many die, feed and eggs.`
+    : `👋 Welcome back, ${name}. This number is already on ${farmName}.\nSign in to see your records and alerts: ${APP_URL}\nTo log, send a voice note: pen, deaths, feed and eggs.`;
 }
 
 export function deletionReceived(lang: Lang): string {
