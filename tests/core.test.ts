@@ -223,6 +223,7 @@ describe('WhatsApp health (outage rules)', () => {
     const back = nextHealth(down, { ok: true, via: 'send', at: t(3) });
     expect(back).toEqual({ health: ok, transition: 'recovered' });
     expect(recoveredAlert(t(0), t(3), 12)).toBe('✅ FamodFarmer WhatsApp is back after 3 h. 12 messages were not sent while it was down.');
+    expect(recoveredAlert(t(0), t(0), 1)).toBe('✅ FamodFarmer WhatsApp is back after 0 min. 1 message was not sent while it was down.');
   });
 
   it('writes durations plainly', () => {
