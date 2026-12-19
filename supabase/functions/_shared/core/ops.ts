@@ -119,10 +119,12 @@ export function downAlert(d: FailureDetail, at: string): string {
   ].join('\n');
 }
 
+const messages = (n: number) => (n === 1 ? '1 message' : `${n} messages`);
+
 export function stillDownAlert(downSince: string, now: string, failedSends: number): string {
-  return `⚠️ FamodFarmer WhatsApp still down: ${duration(downSince, now)} so far, ${failedSends} messages not sent.`;
+  return `⚠️ FamodFarmer WhatsApp still down: ${duration(downSince, now)} so far, ${messages(failedSends)} not sent.`;
 }
 
 export function recoveredAlert(downSince: string, now: string, failedSends: number): string {
-  return `✅ FamodFarmer WhatsApp is back after ${duration(downSince, now)}. ${failedSends} messages were not sent while it was down.`;
+  return `✅ FamodFarmer WhatsApp is back after ${duration(downSince, now)}. ${messages(failedSends)} ${failedSends === 1 ? 'was' : 'were'} not sent while it was down.`;
 }
