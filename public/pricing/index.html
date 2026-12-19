@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing · FamodFarmer</title>
+<meta name="description" content="FamodFarmer plans by flock size. Founding farms pay half price for 12 months.">
+<meta property="og:title" content="FamodFarmer pricing: founding farms pay half price">
+<meta property="og:description" content="Farm records that talk back. Plans by flock size, every feature on every plan.">
+<meta property="og:image" content="../og-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Values from the FamodFarmer ODS theme (src/styles/famodfarmer-theme.css). This page is plain HTML so it loads fast without the app. */
+:root{--canvas:#f3f2ee;--surface:#fff;--subtle:#eceae4;--ink:#16181d;--muted:#5c5e64;--leaf:#1f6b3a;--leaf-hover:#19572f;--tint:#e2f0e5;--harvest:#e8a317;--rule:#c9c7c0;--warn-bg:#fef0c7;--warn:#93370d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--leaf)}a:hover{color:var(--leaf-hover)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--leaf);outline-offset:3px}
+.hero a:focus-visible{outline-color:#fff}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.wrap{max-width:1200px;margin:0 auto;padding:0 16px}
+.over{font:500 12px/1.3 "JetBrains Mono",monospace;letter-spacing:.06em;margin:0 0 12px;color:var(--muted)}
+h1,h2{font-weight:300;letter-spacing:-.04em;line-height:1.05;margin:0}
+h1 b,h2 b{font-weight:600}
+h1{font-size:clamp(36px,7vw,56px)}h2{font-size:clamp(28px,5vw,40px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:9999px;font-weight:700;text-decoration:none}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-size:22px}
+nav{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none}
+.hero{background:var(--leaf);color:#fff;border-radius:28px;padding:clamp(28px,5vw,56px);display:flex;flex-wrap:wrap;gap:32px;align-items:center;position:relative;overflow:hidden}
+.sun{position:absolute;width:420px;height:420px;border-radius:50%;background:var(--harvest);right:-120px;top:-160px}
+.hero>div:not(.sun){position:relative}
+.bubble{background:#fff;border-radius:18px 18px 18px 4px;padding:10px 14px;display:flex;gap:10px;align-items:center;max-width:280px;box-shadow:0 8px 24px rgba(22,24,29,.12);color:var(--ink)}
+.reply{align-self:flex-end;background:var(--tint);color:#12431f;border-radius:18px 18px 4px 18px;padding:12px 14px;font-size:14px;max-width:290px;box-shadow:0 8px 24px rgba(22,24,29,.12)}
+.offer{background:#fff;color:var(--ink);border-radius:24px;padding:28px;box-shadow:0 12px 32px rgba(22,24,29,.22)}
+.badge{background:var(--harvest);color:var(--ink);font:500 12px "JetBrains Mono",monospace;padding:4px 10px;border-radius:9999px}
+.seg{display:flex;background:var(--subtle);border-radius:9999px;padding:4px;gap:4px}
+.seg button{border:0;cursor:pointer;font:600 15px Figtree,sans-serif;min-height:44px;padding:0 18px;border-radius:9999px;background:transparent;color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.cards{display:flex;flex-wrap:wrap;gap:16px;margin-top:32px}
+.card{flex:1 1 250px;min-width:0;background:var(--surface);border-radius:24px;padding:28px 24px;display:flex;flex-direction:column}
+.card.hot{background:var(--leaf);color:#fff}
+.card .soft{opacity:.78}
+.icons{display:flex;gap:4px;align-self:flex-start;background:var(--tint);color:var(--leaf);border-radius:14px;padding:10px 12px;margin-bottom:18px}
+.hot .icons{background:rgba(255,255,255,.14);color:#fff}
+.ent .icons{background:var(--warn-bg);color:var(--warn)}
+.price{font:400 28px/1.15 "JetBrains Mono",monospace;letter-spacing:-.03em;margin:4px 0 0}
+.price small{font-size:14px;letter-spacing:0;opacity:.78}
+.found{margin:18px 0 0;padding-top:14px;border-top:1px solid var(--subtle);font-size:14px}
+.hot .found{border-color:rgba(255,255,255,.3)}
+.card .btn{margin-top:auto;min-height:44px;font-weight:600;font-size:15px;background:var(--leaf);color:#fff}
+.card .cta-gap{height:22px}
+.hot .btn{background:#fff;color:var(--leaf)}
+.feat{display:flex;flex-wrap:wrap;gap:16px;margin-top:24px}
+.feat div.f{flex:1 1 340px;background:#fff;border-radius:18px;padding:20px 22px;display:flex;gap:14px}
+.ic{flex:none;width:44px;height:44px;border-radius:14px;background:var(--tint);color:var(--leaf);display:flex;align-items:center;justify-content:center}
+.f p{margin:0}.f p+p{margin-top:4px;color:var(--muted);font-size:15px}
+.faq{flex:999 1 560px;min-width:0}
+.faq div{padding:20px 0;border-bottom:1px solid var(--rule)}
+.faq p{margin:0;color:var(--muted);font-size:15px}.faq h3{margin:0 0 8px;font-size:17px}
+.band{background:var(--ink);color:#fff;border-radius:28px;padding:clamp(28px,5vw,48px);display:flex;flex-wrap:wrap;gap:28px;align-items:center;justify-content:space-between}
+section.wrap{padding-top:80px}
+header{margin-bottom:8px}
+@media (max-width:640px){.sun{width:180px;height:180px;right:-90px;top:-100px}}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="hen" viewBox="0 0 24 24"><path d="M5 14c0-4 3-7 7-7h1c1-2 3-3 5-2l-1 2 2 1-2 1v4a6 6 0 0 1-6 6H9a4 4 0 0 1-4-4ZM8 14c2 2 5 2 7 0M10 20v3M13 20v3"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM6 11a6 6 0 0 0 12 0M12 17v4"/></symbol>
+</svg>
+
+<header class="wrap">
+<a class="logo" href="./"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 29V14A11 11 0 0 1 14 3h4a11 11 0 0 1 11 11v4a11 11 0 0 1-11 11Z" fill="#1f6b3a"/><path d="M9 23 22 10M14 18v-6M14 18h6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg><span>Famod<b style="color:var(--leaf)">Farmer</b></span></a>
+<nav aria-label="Main">
+<a href="#plans">Plans</a><a href="#included">What's included</a><a href="#questions">Questions</a>
+<a class="btn" href="../" style="background:var(--ink);color:#fff;min-height:44px;font-weight:600">Sign in</a>
+</nav>
+</header>
+
+<main>
+<div class="wrap">
+<div class="hero">
+<div class="sun" aria-hidden="true"></div>
+<div style="flex:1 1 420px;min-width:0">
+<p class="over" style="color:var(--tint)">FOUNDING FARMS · 20 SPOTS</p>
+<h1>Your first year at <b>half price</b>.</h1>
+<p style="font-size:18px;color:var(--tint);max-width:520px;margin:20px 0 0">Join as a founding farm and lock in half of the regular price for 12 months. Log the day on WhatsApp by voice note, see clean numbers, and get alerts before small problems become losses.</p>
+<p style="display:flex;gap:12px;flex-wrap:wrap;margin:32px 0 0"><a class="btn" href="#founding" style="background:#fff;color:var(--leaf);font-size:17px">Claim founding price</a><a class="btn" href="#plans" style="color:#fff;border:1px solid rgba(255,255,255,.6);font-weight:600">See all plans</a></p>
+</div>
+<div style="flex:0 1 380px;display:flex;flex-direction:column;gap:12px">
+<div class="bubble" aria-hidden="true"><span style="width:34px;height:34px;border-radius:50%;background:var(--leaf);color:#fff;display:flex;align-items:center;justify-content:center"><svg class="i" style="width:16px;height:16px;stroke-width:2.2"><use href="#mic"/></svg></span><svg width="110" height="22" viewBox="0 0 110 22"><path d="M2 9v4M9 5v12M16 2v18M23 7v8M30 4v14M37 8v6M44 3v16M51 6v10M58 9v4" stroke="#1f6b3a" stroke-width="3" stroke-linecap="round"/><path d="M65 6v10M72 4v14M79 8v6M86 5v12M93 9v4M100 7v8" stroke="#c9c7c0" stroke-width="3" stroke-linecap="round"/></svg><span class="mono" style="font-size:12px;color:var(--muted)">0:14</span></div>
+<div class="reply" aria-hidden="true">Pen 3: <b class="mono" style="font-weight:500">2</b> deaths, <b class="mono" style="font-weight:500">4</b> bags of feed, <b class="mono" style="font-weight:500">38</b> crates. Save it?</div>
+<div class="offer">
+<div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><b style="font-weight:600">Small farm · up to 5,000 birds</b><span class="badge">50% OFF</span></div>
+<p class="mono" style="margin:24px 0 0;color:var(--muted);text-decoration:line-through">₦100,000 / year</p>
+<p class="mono" style="margin:4px 0 0;font-size:44px;letter-spacing:-.04em;line-height:1">₦50,000<small style="font-size:16px;color:var(--muted);letter-spacing:0"> / year</small></p>
+<p style="margin:12px 0 0;color:var(--muted);font-size:15px">or <span class="mono" style="color:var(--ink)">₦5,000</span> a month</p>
+<p style="margin:20px 0 0;background:var(--tint);color:#19572f;border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600">Price locked for your first 12 months</p>
+<p style="margin:14px 0 0;font-size:13px;color:var(--muted)">Medium and large founding farms also pay half price.</p>
+</div>
+</div>
+</div>
+</div>
+
+<section id="plans" class="wrap">
+<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap">
+<div><p class="over">REGULAR PRICES</p><h2>One product. You pay by <b>flock size</b>.</h2><p style="color:var(--muted);margin:12px 0 0">Every plan has every feature. Your flock size and team size set the price.</p></div>
+<div class="seg" role="group" aria-label="Billing period"><button type="button" data-p="month" aria-pressed="true">Monthly</button><button type="button" data-p="year" aria-pressed="false">Yearly · 2 months free</button></div>
+</div>
+<div class="cards">
+<div class="card" data-m="10000"><div class="icons" aria-hidden="true"><svg class="i"><use href="#hen"/></svg></div><b style="font-size:20px">Small</b><span class="soft" style="font-size:15px">Up to 5,000 birds</span><b style="font-size:14px;margin-top:4px;min-height:40px">Owner, 1 manager, up to 2 farm hands</b><span class="soft mono" style="font-size:13px;margin-top:24px">For smaller layer and broiler farms</span><p class="price"><span class="amt"></span> <small class="per"></small></p><p class="soft note" style="font-size:14px;margin:10px 0 0;min-height:42px"></p><p class="found"></p><div class="cta-gap"></div><a class="btn" href="#founding">Get started</a></div>
+<div class="card hot" data-m="25000"><div class="icons" aria-hidden="true"><svg class="i"><use href="#hen"/></svg><svg class="i"><use href="#hen"/></svg></div><b style="font-size:20px">Medium</b><span class="soft" style="font-size:15px">5,001 to 15,000 birds</span><b style="font-size:14px;margin-top:4px;min-height:40px">Owner, up to 2 managers, up to 6 farm hands</b><span class="soft mono" style="font-size:13px;margin-top:24px">Several pens, a few farm hands</span><p class="price"><span class="amt"></span> <small class="per"></small></p><p class="soft note" style="font-size:14px;margin:10px 0 0;min-height:42px"></p><p class="found"></p><div class="cta-gap"></div><a class="btn" href="#founding">Get started</a></div>
+<div class="card" data-m="45000"><div class="icons" aria-hidden="true"><svg class="i"><use href="#hen"/></svg><svg class="i"><use href="#hen"/></svg><svg class="i"><use href="#hen"/></svg></div><b style="font-size:20px">Large</b><span class="soft" style="font-size:15px">15,001 to 30,000 birds</span><b style="font-size:14px;margin-top:4px;min-height:40px">Owner, up to 3 managers, up to 15 farm hands</b><span class="soft mono" style="font-size:13px;margin-top:24px">Large commercial farms</span><p class="price"><span class="amt"></span> <small class="per"></small></p><p class="soft note" style="font-size:14px;margin:10px 0 0;min-height:42px"></p><p class="found"></p><div class="cta-gap"></div><a class="btn" href="#founding">Get started</a></div>
+<div class="card ent"><div class="icons" aria-hidden="true"><svg class="i"><path d="M3 21V10l9-6 9 6v11M9 21v-6h6v6M3 21h18"/></svg></div><b style="font-size:20px">Enterprise</b><span class="soft" style="font-size:15px">Over 30,000 birds, several farms, or exporters</span><b style="font-size:14px;margin-top:4px;min-height:40px">Team size agreed in your quote</b><span class="soft mono" style="font-size:13px;margin-top:24px">Priced for your operation</span><p class="price">Custom quote</p><p class="soft" style="font-size:14px;margin:10px 0 0;min-height:42px">We price it after we see your farms, flocks and sites.</p><p class="found">Ask us about founding terms.</p><div class="cta-gap"></div><a class="btn" href="mailto:famodfarmer@proton.me?subject=Enterprise%20quote">Contact us</a></div>
+</div>
+<p style="color:var(--muted);font-size:14px;margin:20px 0 0">Paying for longer? 3 months: <b class="mono" style="color:var(--ink);font-weight:500">5% off</b> · 6 months: <b class="mono" style="color:var(--ink);font-weight:500">10% off</b> · 12 months: <b class="mono" style="color:var(--ink);font-weight:500">2 months free</b>. Need more hands on Small or Medium? Add a farm hand for <b class="mono" style="color:var(--ink);font-weight:500">₦1,500</b> a month each. Pay securely by card or bank transfer through Paystack.</p>
+</section>
+
+<section id="included" class="wrap">
+<h2 style="font-size:32px">Every plan <b>includes</b></h2>
+<div class="feat">
+<div class="f"><span class="ic" aria-hidden="true"><svg class="i"><path d="M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM21 19v-1a3 3 0 0 0-2-2.8M16 5.2a3 3 0 0 1 0 5.6"/></svg></span><div><p><b>A login for each person on your team</b></p><p>Owner, managers and farm hands each log in as themselves, so you always know who logged what.</p></div></div>
+<div class="f"><span class="ic" aria-hidden="true"><svg class="i"><use href="#mic"/></svg></span><div><p><b>Log by voice note on WhatsApp</b></p><p>In English or Pidgin. Nothing is saved until a person confirms it.</p></div></div>
+<div class="f"><span class="ic" aria-hidden="true"><svg class="i"><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.7M19 13a10 10 0 0 0-2.5-1.8M12 20h.01"/></svg></span><div><p><b>Works with no signal</b></p><p>The app keeps logs on the phone and sends them when signal comes back.</p></div></div>
+<div class="f"><span class="ic" aria-hidden="true"><svg class="i"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></span><div><p><b>Alerts when something looks wrong</b></p><p>Deaths, feed or eggs off the usual pattern, with what to check next.</p></div></div>
+<div class="f"><span class="ic" aria-hidden="true"><svg class="i"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg></span><div><p><b>Weekly summary on WhatsApp</b></p><p>Every owner gets the week in numbers, flock by flock.</p></div></div>
+<div class="f"><span class="ic" aria-hidden="true"><svg class="i"><path d="M12 2 2 7l10 5 10-5-10-5ZM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></span><div><p><b>Every feature, every plan</b></p><p>Bigger farms pay more for more birds and a bigger team, never to unlock features.</p></div></div>
+</div>
+</section>
+
+<section id="questions" class="wrap" style="display:flex;flex-wrap:wrap;gap:40px">
+<h2 style="flex:1 1 280px;font-size:32px">Common <b>questions</b></h2>
+<div class="faq">
+<div><h3>How do you count my birds?</h3><p>From the flocks you set up in the app, across all your farms. We check the count when you renew.</p></div>
+<div><h3>What if my farm grows mid-year?</h3><p>Nothing changes until your next renewal. Then you move to the plan that fits. No surprise bills.</p></div>
+<div><h3>What does the founding price lock?</h3><p>Half of the regular price for your plan, for 12 months from your first payment. Extra farm hands are ₦1,500 a month on every plan, founding or not.</p></div>
+<div><h3>How do I pay?</h3><p>By card or bank transfer through Paystack. We never see or store your card details.</p></div>
+</div>
+</section>
+
+<section id="founding" class="wrap">
+<div class="band">
+<div style="flex:1 1 480px;min-width:0"><p class="over" style="color:var(--harvest)">LIMITED FOUNDING SPOTS</p><h2>Be one of the farms that shapes <b>FamodFarmer</b>.</h2><p style="color:var(--rule);max-width:560px;margin:14px 0 0">Founding farms pay half price for 12 months, talk directly with the team, and help decide what we build next. Apply, and we'll reply on WhatsApp if your farm is picked.</p></div>
+<a class="btn" href="mailto:famodfarmer@proton.me?subject=Founding%20farm%20application&body=Farm%20name%3A%0ATown%20and%20state%3A%0ANumber%20of%20birds%3A%0ALayers%20or%20broilers%3A%0AWhatsApp%20number%3A" style="background:#6fd08c;color:#0e0f12;min-height:56px;font-size:18px;padding:0 32px">Apply for a founding spot</a>
+</div>
+</section>
+</main>
+
+<footer class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted);padding-top:40px;padding-bottom:48px">
+<span>Prices in naira and may change. Founding prices are locked for 12 months from your first payment.</span>
+<span><a href="../privacy.html">Privacy</a> · FamodFarmer, a product of The Golden Lereve Ltd</span>
+</footer>
+
+<script>
+(function () {
+  var n = function (v) { return '₦' + v.toLocaleString('en-NG'); };
+  function show(p) {
+    var yr = p === 'year';
+    document.querySelectorAll('.seg button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.p === p)); });
+    document.querySelectorAll('.card[data-m]').forEach(function (c) {
+      var m = +c.dataset.m;
+      c.querySelector('.amt').textContent = n(yr ? m * 10 : m);
+      c.querySelector('.per').textContent = yr ? '/ year' : '/ month';
+      c.querySelector('.note').textContent = yr ? 'You save ' + n(m * 2) + ' against paying monthly.' : 'Or ' + n(m * 10) + ' a year, 2 months free.';
+      c.querySelector('.found').textContent = 'Founding farms: ' + (yr ? n(m * 5) + ' / year' : n(m / 2) + ' / month');
+    });
+  }
+  document.querySelectorAll('.seg button').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.p); }); });
+  show('month');
+})();
+</script>
+</body>
+</html>

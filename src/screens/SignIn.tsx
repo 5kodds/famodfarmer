@@ -178,7 +178,7 @@ export function SignIn() {
             {problem !== 'message_us_first' && <SendHiButton />}
           </div>
         )}
-        <p className="ff-signin__demo"><a className="ods-link" href={`${import.meta.env.BASE_URL}?demo`}>See a sample farm</a></p>
+        <p className="ff-signin__demo"><a className="ods-link" href={`${import.meta.env.BASE_URL}?demo`}>See a sample farm</a> · <a className="ods-link" href={`${import.meta.env.BASE_URL}pricing/`}>See prices</a></p>
       </div>
     </main>
   );
