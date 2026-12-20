@@ -39,7 +39,9 @@ export default defineConfig({
         // Phones download a font subset only when a page needs it; don't pre-cache scripts we don't use.
         // og-card.png is only for link previews on X and elsewhere: farm phones never need it offline.
         globIgnores: ['**/*-{cyrillic,cyrillic-ext,greek,vietnamese}-*.woff2', '**/og-card.png'],
-        navigateFallback: `${base}index.html`
+        navigateFallback: `${base}index.html`,
+        // Public web pages (pricing, privacy) are plain HTML: open them, not the app shell.
+        navigateFallbackDenylist: [/\/pricing\/?$/, /\/privacy\.html$/]
       }
     })
   ],
