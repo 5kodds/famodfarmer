@@ -181,7 +181,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Home d={d} />} />
           <Route path="/log" element={<Log d={d} online={online} queued={queued} onQueue={logInApp} />} />
-          <Route path="/records" element={<Records d={d} />} />
+          <Route path="/records" element={<Records d={d} online={online || d.demo} apply={apply} onSaved={refresh} />} />
           <Route path="/flocks" element={<Navigate to="/records?tab=flocks" replace />} />
           <Route path="/alerts" element={<Alerts d={d} onHandle={handle} />} />
           <Route path="/farm" element={<Farm d={d} online={online || d.demo} apply={apply} onSaved={refresh} onSignOut={signOut} />} />

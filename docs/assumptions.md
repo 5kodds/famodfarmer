@@ -24,6 +24,8 @@ No interview notes, farm names or phone numbers go in this file. It is a public 
 | 16 | What is "a week" when comparing? | The last 7 days (today included) against the 7 days before, so there is always a full week to compare. Changed from Monday–Sunday on 13 Dec. | `periods()` |
 | 17 | How many logs make a fair comparison? | Logs on at least 4 days in each period (each batch, for broilers). | `MIN_DAYS` |
 | 18 | What does Compare say? | One plain sentence, numbers first: "Laying rate in Pen 2 fell from 81.6% in the 7 days before to 78.7% in the last 7 days." No advice; alerts give the next step. Rates, not totals: laying %, deaths a day as % of the flock, feed per egg, feed per bird; broiler batches at the same age. | `sentence()`, `compare.ts` |
+| 19 | When do owners want vaccine reminders? | 7 am farm time: 3 days before, the day before, on the day, then 1, 3 and 7 days late. After that it only shows as overdue in the app. One message per pen. | `REMIND_DAYS`, `vaccines.ts` |
+| 20 | Where does the vaccine plan come from? | The farm's own vet or hatchery. The app never suggests a vaccine or a date; the owner or manager types them in and marks them as given. | Records → Vaccines |
 
 ## When answers come back
 1. Mark each row confirmed or changed, with the date.

@@ -115,6 +115,21 @@ body {
 }
 .ff-row__meta svg { vertical-align: -2px; }
 
+/* ---------- Vaccines ---------- */
+.ff-vaccine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ods-space-1);
+  padding-block: var(--ods-space-3);
+  border-block-end: 1px solid var(--ods-color-border-divider);
+}
+.ff-vaccine:last-child { border-block-end: 0; }
+.ff-vaccine__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ods-space-3); }
+.ff-vaccine__head .ods-badge { flex: none; white-space: nowrap; }
+.ff-vaccine .ff-actions { margin-block-start: var(--ods-space-1); }
+/* Four tabs still fit across a 360 px phone. */
+.ff-tabs-4 .ods-tabs__tab { padding-inline: var(--ods-space-3); }
+
 /* ---------- Flock cards ---------- */
 .ff-flock { display: flex; flex-direction: column; gap: var(--ods-space-3); }
 .ff-flock__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ods-space-2); }

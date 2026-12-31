@@ -1,7 +1,8 @@
 // Sample farm for demos, interviews and development: "Adeyemi Farms", 3 houses, 30 days of logs.
 // The numbers are invented but realistic, and every date is relative to today.
 import { farmDate } from '../../supabase/functions/_shared/core/bot.ts';
-import type { AlertRow, Dashboard, LogRow } from './types.ts';
+import { shortDate } from './stats.ts';
+import type { AlertRow, Dashboard, LogRow, VaccineRow } from './types.ts';
 
 const TZ = 'Africa/Lagos';
 
@@ -83,10 +84,22 @@ export function demoDashboard(now = new Date()): Dashboard {
     },
     {
       id: 'a3', houseId: 'h1', kind: 'vaccination_due', severity: 'info',
-      title: 'Gumboro booster due tomorrow',
-      body: 'Pen 1: Gumboro booster is due tomorrow. Make sure the vaccine and the team are ready.',
+      title: 'Vaccine due tomorrow, Pen 1',
+      body: `Gumboro booster on ${shortDate(addDays(today, 1), TZ)}. Get the vaccine and the team ready.`,
       date: today, status: 'open', handledNote: null, createdAt: `${today}T17:00:00Z`
     }
+  ];
+
+  // Invented records, not a recommended schedule: real dates come from the farm's vet or hatchery.
+  const vaccine = (id: string, flockId: string, houseId: string, name: string, due: number, repeatWeeks: number | null, given: Partial<VaccineRow> = {}): VaccineRow => ({
+    id, flockId, houseId, name, dueDate: addDays(today, due), repeatWeeks, givenOn: null, batch: null, note: null, recordedBy: null, ...given
+  });
+  const vaccines = [
+    vaccine('v1', 'f3', 'h3', 'Newcastle (Lasota)', -2, 6),
+    vaccine('v2', 'f1', 'h1', 'Gumboro booster', 1, null),
+    vaccine('v3', 'f2', 'h2', 'Newcastle (Lasota)', 11, 6),
+    vaccine('v4', 'f1', 'h1', 'Gumboro', -10, null, { givenOn: addDays(today, -10), recordedBy: 'Mrs Adeyemi' }),
+    vaccine('v5', 'f2', 'h2', 'Newcastle (Lasota)', -31, 6, { givenOn: addDays(today, -31), batch: 'NL-2291', recordedBy: 'Mrs Adeyemi' })
   ];
 
   // Deaths before the 30 days shown, for the older layer flocks.
@@ -102,6 +115,7 @@ export function demoDashboard(now = new Date()): Dashboard {
     flocks: flocksWithTotals,
     logs,
     alerts,
+    vaccines,
     members: [
       { id: 'm1', name: 'Mrs Adeyemi', phone: '2348000000001', role: 'owner', lang: 'en', getsReminders: false, getsAlerts: true, isMe: true },
       { id: 'm2', name: 'Musa', phone: '2348000000002', role: 'hand', lang: 'pcm', getsReminders: true, getsAlerts: false, isMe: false },

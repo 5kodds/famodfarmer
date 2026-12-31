@@ -1,7 +1,7 @@
 // Loads the owner's farm from Supabase and keeps the last copy on the phone,
 // so the dashboard still opens with the last numbers when there is no signal.
 import { supabase } from './supabase.ts';
-import type { AlertRow, Dashboard, FlockRow, LogRow, MemberRow, Role } from './types.ts';
+import type { AlertRow, Dashboard, FlockRow, LogRow, MemberRow, Role, VaccineRow } from './types.ts';
 
 const CACHE_KEY = 'ff-dashboard';
 const DAYS = 30;
@@ -9,7 +9,8 @@ const DAYS = 30;
 export function cachedDashboard(): Dashboard | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? (JSON.parse(raw) as Dashboard) : null;
+    // Copies saved before vaccines existed don't have the list.
+    return raw ? ({ vaccines: [], ...JSON.parse(raw) } as Dashboard) : null;
   } catch {
     return null;
   }
@@ -68,7 +69,7 @@ export async function loadDashboard(): Promise<Dashboard | null> {
   const myRole = mine[0].role as Role;
 
   const since = loadedSince();
-  const [farm, houses, flocks, logs, alerts, members, totals] = await Promise.all([
+  const [farm, houses, flocks, logs, alerts, members, totals, vaccines] = await Promise.all([
     supabase.from('farms').select('*').eq('id', farmId).single(),
     supabase.from('houses').select('id, name, sort').eq('farm_id', farmId).order('sort').order('name'),
     supabase.from('flocks').select('id, house_id, kind, breed, start_date, birds_start').eq('farm_id', farmId).eq('status', 'active'),
@@ -77,9 +78,12 @@ export async function loadDashboard(): Promise<Dashboard | null> {
       .eq('farm_id', farmId).gte('log_date', since).order('log_date', { ascending: false }),
     supabase.from('alerts').select('*').eq('farm_id', farmId).order('created_at', { ascending: false }).limit(100),
     supabase.from('farm_members').select('id, name, phone, role, lang, gets_reminders, gets_alerts, user_id').eq('farm_id', farmId).order('role').order('name'),
-    supabase.from('flock_totals').select('flock_id, dead_total')
+    supabase.from('flock_totals').select('flock_id, dead_total'),
+    supabase.from('vaccinations')
+      .select('id, flock_id, name, due_date, repeat_weeks, given_on, batch, note, flocks!inner(house_id, status), farm_members(name)')
+      .eq('farm_id', farmId).order('due_date', { ascending: false }).limit(300)
   ]);
-  for (const r of [farm, houses, flocks, logs, alerts, members, totals]) if (r.error) throw r.error;
+  for (const r of [farm, houses, flocks, logs, alerts, members, totals, vaccines]) if (r.error) throw r.error;
   const deadTotal = new Map((totals.data ?? []).map((t) => [t.flock_id as string, Number(t.dead_total)]));
 
   const f = farm.data!;
@@ -97,6 +101,11 @@ export async function loadDashboard(): Promise<Dashboard | null> {
     alerts: (alerts.data ?? []).map((x): AlertRow => ({
       id: x.id, houseId: x.house_id, kind: x.kind, severity: x.severity, title: x.title, body: x.body,
       date: x.log_date, status: x.status, handledNote: x.handled_note, createdAt: x.created_at
+    })),
+    // deno-lint-ignore no-explicit-any
+    vaccines: (vaccines.data ?? []).filter((x: any) => x.given_on || x.flocks.status === 'active').map((x: any): VaccineRow => ({
+      id: x.id, flockId: x.flock_id, houseId: x.flocks.house_id, name: x.name, dueDate: x.due_date, repeatWeeks: x.repeat_weeks,
+      givenOn: x.given_on, batch: x.batch, note: x.note, recordedBy: x.farm_members?.name ?? null
     })),
     members: (members.data ?? []).map((x): MemberRow => ({
       id: x.id, name: x.name, phone: x.phone, role: x.role, lang: x.lang,

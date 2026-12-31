@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { PageTitle } from '../components/Shell.tsx';
 import { shortDate } from '../lib/stats.ts';
 import type { AlertRow, Dashboard } from '../lib/types.ts';
@@ -71,6 +72,9 @@ function AlertCard(props: {
       </div>
       <h2 className="ff-alert-card__title" id={titleId}>{a.title}</h2>
       <p className="ff-alert-card__body">{a.body}</p>
+      {a.kind === 'vaccination_due' && a.status === 'open' && (
+        <p className="ff-alert-card__body"><Link className="ods-link" to="/records?tab=vaccines">See vaccines</Link></p>
+      )}
       {a.handledNote && <p className="ff-alert-card__note"><strong>Note:</strong> {a.handledNote}</p>}
 
       {props.canHandle && a.status === 'open' && !writing && (
