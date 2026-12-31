@@ -35,9 +35,9 @@ An owner or manager can text the bot a question, like "did pen 3 log yet?" or "h
 | Path | What it is |
 | --- | --- |
 | `src/` | Owner dashboard: React + TypeScript on the Olaseni Design System (ODS) with the `famodfarmer` theme. Home, Flocks, Alerts, Farm, sign-in by phone. |
-| `supabase/functions/_shared/core/` | The bot's logic, with no outside dependencies: reading replies, matching pens, alert rules, every message in English and Pidgin, and the conversation itself. |
+| `supabase/functions/_shared/core/` | The bot's logic, with no outside dependencies: reading replies, matching pens, alert rules, vaccine reminders, every message in English and Pidgin, and the conversation itself. |
 | `supabase/functions/whatsapp-webhook/` | Receives WhatsApp messages from Meta's Cloud API. |
-| `supabase/functions/daily-jobs/` | Runs hourly: evening reminders, missed-log alerts, vaccinations due, Monday summary. |
+| `supabase/functions/daily-jobs/` | Runs hourly: evening reminders, missed-log alerts, vaccine reminders, Monday summary. |
 | `supabase/functions/app-log/` | Saves logs typed in the app, including ones queued on the phone with no signal. |
 | `supabase/functions/auth-whatsapp-code/` | Supabase Auth's Send SMS hook: sends app sign-in codes on WhatsApp. |
 | `supabase/migrations/` | Database schema with row-level security: each farm sees only its own data. |

@@ -118,17 +118,6 @@ export function missedLogAlert(houseId: string, houseName: string): AlertDraft {
   };
 }
 
-export function vaccinationDueAlert(houseId: string, houseName: string, vaccine: string, when: 'today' | 'tomorrow'): AlertDraft {
-  return {
-    kind: 'vaccination_due',
-    severity: 'info',
-    houseId,
-    houseName,
-    title: `${vaccine} due ${when}`,
-    body: `${houseName}: ${vaccine} is due ${when}. Make sure the vaccine and the team are ready.`
-  };
-}
-
 /** Feed in kg from what the farm hand said: kg if given, else bags × the farm's bag size. */
 export function feedKg(feedKgSaid: number | null, feedBags: number | null, bagKg: number): number | null {
   if (feedKgSaid !== null) return feedKgSaid;

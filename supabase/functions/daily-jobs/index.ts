@@ -1,11 +1,13 @@
 // Runs every hour (pg_cron, see README). For each farm, on the farm's own clock:
-//  - at the reminder time: remind farm hands to log, and warn owners about vaccinations due today or tomorrow (F6, F9)
+//  - at 07:00: remind owners about vaccines coming up, due or overdue (F8, F9)
+//  - at the reminder time: remind farm hands to log (F6)
 //  - two hours later: alert owners about houses with no log today (F6)
 //  - Monday at 08:00: the weekly summary for owners and managers (F10)
 // It also asks Meta every hour whether WhatsApp can send, so an outage is caught even when nothing is due (health.ts).
 /// <reference path="../_shared/edge-runtime.d.ts" />
 import { farmDate } from '../_shared/core/bot.ts';
-import { missedLogAlert, vaccinationDueAlert } from '../_shared/core/alerts.ts';
+import { missedLogAlert } from '../_shared/core/alerts.ts';
+import { REMIND_DAYS, VACCINE_REMINDER_HOUR, vaccineAlerts } from '../_shared/core/vaccines.ts';
 import * as say from '../_shared/core/messages.ts';
 import { weeklySummary, type SummaryLog } from '../_shared/core/summary.ts';
 import type { AlertDraft } from '../_shared/core/types.ts';
@@ -76,6 +78,26 @@ async function alertOwners(farmId: string, logDate: string, drafts: AlertDraft[]
   return fresh.length;
 }
 
+/** Reminds owners and managers about vaccines, one message per pen. Returns how many were new. */
+async function remindVaccines(farmId: string, today: string): Promise<number> {
+  const { data, error } = await db.from('vaccinations')
+    .select('name, due_date, flocks!inner(house_id, status, houses!inner(name))')
+    .eq('farm_id', farmId).eq('flocks.status', 'active').is('done_at', null)
+    .in('due_date', REMIND_DAYS.map((d) => addDays(today, d)));
+  if (error) throw new Error(`vaccines due: ${error.message}`);
+  const drafts = vaccineAlerts(
+    (data ?? []).map((v: any) => ({ houseId: v.flocks.house_id, houseName: v.flocks.houses.name, name: v.name, dueDate: v.due_date })),
+    today
+  );
+  if (!drafts.length) return 0;
+  // Today's reminder takes the place of the pen's earlier ones, so the Alerts page shows one per pen.
+  await db.from('alerts')
+    .update({ status: 'handled', handled_note: 'Replaced by a newer reminder.', handled_at: new Date().toISOString() })
+    .eq('farm_id', farmId).eq('kind', 'vaccination_due').eq('status', 'open').lt('log_date', today)
+    .in('house_id', drafts.map((a) => a.houseId));
+  return alertOwners(farmId, today, drafts);
+}
+
 async function runFarm(farm: { id: string; name: string; timezone: string; reminder_time: string; feed_bag_kg: number }, now: Date) {
   const hour = localHour(now, farm.timezone);
   const reminderHour = Number(farm.reminder_time.slice(0, 2));
@@ -99,15 +121,9 @@ async function runFarm(farm: { id: string; name: string; timezone: string; remin
         { name: 'ff_log_reminder', params: [farmName ? `${first} (${farmName})` : first] }, farm.id);
       result.reminders++;
     }
-
-    const { data: due } = await db.from('vaccinations')
-      .select('name, due_date, flocks!inner(house_id, status, houses!inner(name))')
-      .eq('farm_id', farm.id).is('done_at', null).in('due_date', [today, addDays(today, 1)]);
-    const drafts = (due ?? [])
-      .filter((v: any) => v.flocks.status === 'active')
-      .map((v: any) => vaccinationDueAlert(v.flocks.house_id, v.flocks.houses.name, v.name, v.due_date === today ? 'today' : 'tomorrow'));
-    result.alerts += await alertOwners(farm.id, today, drafts);
   }
+
+  if (hour === VACCINE_REMINDER_HOUR) result.alerts += await remindVaccines(farm.id, today);
 
   if (hour === (reminderHour + MISSED_LOG_DELAY_HOURS) % 24) {
     const { data: flocks } = await db.from('flocks').select('house_id, houses!inner(name)')

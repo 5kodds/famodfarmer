@@ -4,6 +4,8 @@ import { PageTitle } from '../components/Shell.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { FlockList } from './Flocks.tsx';
 import { Compare } from './Compare.tsx';
+import { Vaccines } from './Vaccines.tsx';
+import type { ApplyChange } from '../components/SaveSheet.tsx';
 import { birdsAlive, clock, fmt, shortDate, today } from '../lib/stats.ts';
 import { loadedSince } from '../lib/data.ts';
 import {
@@ -11,12 +13,12 @@ import {
 } from '../lib/history.ts';
 import type { Dashboard, LogRow } from '../lib/types.ts';
 
-type Tab = 'logs' | 'flocks' | 'compare';
-const TABS: Tab[] = ['logs', 'flocks', 'compare'];
-const TAB_LABEL: Record<Tab, string> = { logs: 'Logs', flocks: 'Flocks', compare: 'Compare' };
+type Tab = 'logs' | 'flocks' | 'vaccines' | 'compare';
+const TABS: Tab[] = ['logs', 'flocks', 'vaccines', 'compare'];
+const TAB_LABEL: Record<Tab, string> = { logs: 'Logs', flocks: 'Flocks', vaccines: 'Vaccines', compare: 'Compare' };
 
-/** Every log in one place, any month back to the first, each flock's trend, and this period against the last. */
-export function Records({ d }: { d: Dashboard }) {
+/** Every log in one place, any month back to the first, each flock's trend, vaccines, and this period against the last. */
+export function Records({ d, online, apply, onSaved }: { d: Dashboard; online: boolean; apply: ApplyChange; onSaved: () => void }) {
   const [params, setParams] = useSearchParams();
   const asked = params.get('tab') as Tab | null;
   const tab: Tab = asked && TABS.includes(asked) ? asked : 'logs';
@@ -34,7 +36,7 @@ export function Records({ d }: { d: Dashboard }) {
   return (
     <>
       <PageTitle lead="Farm" strong="records" meta={`${d.flocks.length} active ${d.flocks.length === 1 ? 'flock' : 'flocks'} · ${fmt(birds)} birds`} />
-      <div className="ods-tabs" role="tablist" aria-label="Records" onKeyDown={onKey}>
+      <div className="ods-tabs ff-tabs-4" role="tablist" aria-label="Records" onKeyDown={onKey}>
         {TABS.map((t) => (
           <button key={t} id={`records-tab-${t}`} className="ods-tabs__tab" role="tab" type="button"
             aria-selected={tab === t} aria-controls={`records-panel-${t}`} tabIndex={tab === t ? 0 : -1}
@@ -44,7 +46,8 @@ export function Records({ d }: { d: Dashboard }) {
         ))}
       </div>
       <div className="ods-tabs__panel ff-panel" role="tabpanel" id={`records-panel-${tab}`} aria-labelledby={`records-tab-${tab}`} tabIndex={0}>
-        {tab === 'logs' ? <LogHistory d={d} /> : tab === 'flocks' ? <FlockList d={d} /> : <Compare d={d} />}
+        {tab === 'logs' ? <LogHistory d={d} /> : tab === 'flocks' ? <FlockList d={d} />
+          : tab === 'vaccines' ? <Vaccines d={d} online={online} apply={apply} onSaved={onSaved} /> : <Compare d={d} />}
       </div>
     </>
   );

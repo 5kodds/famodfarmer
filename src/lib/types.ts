@@ -55,6 +55,20 @@ export interface AlertRow {
   createdAt: string;
 }
 
+/** A vaccine for one flock: planned (`givenOn` null) or given. */
+export interface VaccineRow {
+  id: string;
+  flockId: string;
+  houseId: string;
+  name: string;
+  dueDate: string;
+  repeatWeeks: number | null;
+  givenOn: string | null;
+  batch: string | null;
+  note: string | null;
+  recordedBy: string | null;
+}
+
 export interface MemberRow {
   id: string;
   name: string;
@@ -73,6 +87,8 @@ export interface Dashboard {
   flocks: FlockRow[];
   logs: LogRow[]; // last 30 days, newest first
   alerts: AlertRow[];
+  /** Planned vaccines of active flocks, and everything given. */
+  vaccines: VaccineRow[];
   members: MemberRow[];
   myRole: Role;
   syncedAt: string;

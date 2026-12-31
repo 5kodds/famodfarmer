@@ -2,7 +2,8 @@
 // before anything is sent; the database functions check again (supabase/migrations/*_farm_setup.sql).
 // On the sample farm, changes stay on this phone.
 import { supabase } from './supabase.ts';
-import type { Dashboard, FlockRow, MemberRow, Role } from './types.ts';
+import { addDays } from './stats.ts';
+import type { Dashboard, FlockRow, MemberRow, Role, VaccineRow } from './types.ts';
 
 export type Change =
   | { type: 'farm'; name: string; location: string; reminderTime: string; feedBagKg: number }
@@ -15,7 +16,15 @@ export type Change =
     type: 'member'; memberId: string | null; name: string; phone: string; role: Role;
     lang: 'en' | 'pcm'; getsReminders: boolean; getsAlerts: boolean;
   }
-  | { type: 'removeMember'; memberId: string };
+  | { type: 'removeMember'; memberId: string }
+  /** Plan a vaccine, or change one not given yet. */
+  | { type: 'planVaccine'; vaccineId: string | null; flockId: string; name: string; dueDate: string; repeatWeeks: number | null }
+  /** Record a vaccine as given: planned (id), already given (id, a correction) or never planned (null). */
+  | {
+    type: 'giveVaccine'; vaccineId: string | null; flockId: string; name: string; repeatWeeks: number | null;
+    givenOn: string; batch: string; note: string;
+  }
+  | { type: 'removeVaccine'; vaccineId: string };
 
 /** "0803 123 4567", "+234 803 123 4567" or "2348031234567" → "2348031234567". Null if it can't be a phone number. */
 export function normalisePhone(input: string): string | null {
@@ -92,6 +101,18 @@ export function check(c: Change, d: Dashboard, now = today()): Problems {
       else if (d.members.some((m) => m.id !== c.memberId && m.phone === phone)) p.phone = 'This number is already on the farm.';
       break;
     }
+    case 'planVaccine':
+    case 'giveVaccine': {
+      if (!c.name.trim()) p.name = 'Enter the vaccine name.';
+      else if (c.name.trim().length > 60) p.name = 'Keep the name under 60 characters.';
+      const date = c.type === 'planVaccine' ? c.dueDate : c.givenOn;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) p.date = 'Pick a date.';
+      else if (c.type === 'giveVaccine' && daysBetween(date, now) > 0) p.date = "The date given can't be in the future.";
+      else if (Math.abs(daysBetween(date, now)) > (c.type === 'giveVaccine' ? 1095 : 730)) p.date = 'That date is years away. Check it.';
+      if (c.type === 'giveVaccine' && c.batch.trim().length > 40) p.batch = 'Keep the batch number under 40 characters.';
+      if (c.type === 'giveVaccine' && c.note.trim().length > 300) p.note = 'Keep the note under 300 characters.';
+      break;
+    }
     default:
       break;
   }
@@ -114,7 +135,13 @@ const ERRORS: Record<string, string> = {
   phone_taken: 'This number is already on the farm.',
   own_role: "You can't change your own role. Ask another owner.",
   own_phone: "You can't change your own number here. Ask another owner.",
-  remove_self: "You can't remove yourself."
+  remove_self: "You can't remove yourself.",
+  vaccine_name_invalid: 'Enter a vaccine name under 60 characters.',
+  due_date_invalid: 'Check the date it is due.',
+  given_date_invalid: "Check the date given. It can't be in the future.",
+  repeat_invalid: 'Pick how often it repeats.',
+  batch_invalid: 'Keep the batch number under 40 characters.',
+  vaccine_note_invalid: 'Keep the note under 300 characters.'
 };
 
 export function errorText(e: unknown): string {
@@ -157,6 +184,17 @@ export async function send(c: Change, farmId: string): Promise<string | null> {
       });
     case 'removeMember':
       return rpc('remove_member', { p_member: c.memberId });
+    case 'planVaccine':
+      return rpc('save_vaccination', {
+        p_vaccination: c.vaccineId, p_flock: c.flockId, p_name: c.name, p_due: c.dueDate, p_repeat_weeks: c.repeatWeeks
+      });
+    case 'giveVaccine':
+      return rpc('give_vaccination', {
+        p_vaccination: c.vaccineId, p_flock: c.flockId, p_name: c.name, p_repeat_weeks: c.repeatWeeks,
+        p_given_on: c.givenOn, p_batch: c.batch, p_note: c.note
+      });
+    case 'removeVaccine':
+      return rpc('remove_vaccination', { p_vaccination: c.vaccineId });
   }
 }
 
@@ -198,6 +236,30 @@ export function applyLocal(d: Dashboard, c: Change, newId: string = localId()): 
     }
     case 'removeMember':
       return { ...d, members: d.members.filter((m) => m.id !== c.memberId) };
+    case 'planVaccine': {
+      const old = d.vaccines.find((v) => v.id === c.vaccineId);
+      const row: VaccineRow = {
+        id: old?.id ?? id(), flockId: c.flockId, houseId: d.flocks.find((f) => f.id === c.flockId)?.houseId ?? '',
+        name: c.name.trim(), dueDate: c.dueDate, repeatWeeks: c.repeatWeeks, givenOn: null, batch: null, note: null, recordedBy: null
+      };
+      return { ...d, vaccines: [...d.vaccines.filter((v) => v.id !== row.id), row] };
+    }
+    case 'giveVaccine': {
+      const old = d.vaccines.find((v) => v.id === c.vaccineId);
+      const given: VaccineRow = {
+        id: old?.id ?? id(), flockId: old?.flockId ?? c.flockId,
+        houseId: old?.houseId ?? d.flocks.find((f) => f.id === c.flockId)?.houseId ?? '',
+        name: old?.name ?? c.name.trim(), dueDate: old?.dueDate ?? c.givenOn, repeatWeeks: old ? old.repeatWeeks : c.repeatWeeks,
+        givenOn: c.givenOn, batch: c.batch.trim() || null, note: c.note.trim() || null,
+        recordedBy: old?.recordedBy ?? d.members.find((m) => m.isMe)?.name ?? null
+      };
+      const next: VaccineRow[] = given.repeatWeeks && !old?.givenOn
+        ? [{ ...given, id: `${given.id}-next`, dueDate: addDays(c.givenOn, given.repeatWeeks * 7), givenOn: null, batch: null, note: null, recordedBy: null }]
+        : [];
+      return { ...d, vaccines: [...d.vaccines.filter((v) => v.id !== given.id), given, ...next] };
+    }
+    case 'removeVaccine':
+      return { ...d, vaccines: d.vaccines.filter((v) => v.id !== c.vaccineId) };
   }
 }
 
